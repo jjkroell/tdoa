@@ -70,8 +70,9 @@ item. Order is rough priority.
    broker on the console's machine. Ridgeline gets a *publisher* account type: write-only, its own
    `tdoa/<id>/…` topic only, no reading of mesh traffic. The console gets a read-only
    `tdoa-collector` login limited to `tdoa/#`. TDOA data only passes through: Ridgeline does not
-   store it. *Status: the Ridgeline change is written (branch `feat/mqtt-publishers`), not shipped;
-   shipping is a Ridgeline production deploy, the maintainer's call.*
+   store it. *Status: DONE 21 Dec 2026 (Ridgeline v0.30.0). The console reads as `tdoa-collector` and the
+   first L1 publishes as `rx-C68C95` through `wss://mqtt2.ve7kod.ca:443/mqtt`; the ACL limits were
+   tested live. Accounts are added by hand in Ridgeline's config for now (item 3 changes that).*
 2. **New receivers need admin approval.** A receiver seen for the first time arrives disabled and
    is left out of every solve and calibration until an admin approves it in the console. One bad or
    misconfigured receiver can drag every position off, so this must be in place before item 3.

@@ -77,10 +77,13 @@ Build: `cd ~/tdoa-web && GOFLAGS=-mod=mod GOPROXY=off ~/.local/go/bin/go build -
   `sim-` ids are reserved. The broker ACL lets each receiver write only its own topic.
 * No bulk-export endpoint exists.
 
-## Moving the broker to the VM (when ready)
+## Broker: Ridgeline's mqtt2 (since 21 Dec 2026, Ridgeline v0.30.0)
+The console subscribes as `tdoa-collector` (a subscriber limited to `tdoa/#`) at
+`wss://mqtt2.ve7kod.ca:443/mqtt`. Each receiver is a write-only *publisher* that may only publish
+under `tdoa/<its id>/#`: it cannot read, cannot write as another receiver, and cannot write into
+`meshcore/` (all three tested on the live broker). Ridgeline never stores `tdoa/` topics.
 
-Ridgeline branch `feat/mqtt-publishers` (uncommitted) adds write-only *publisher* accounts.
-Once deployed, add to the VM config: a subscriber `tdoa-collector` limited to `tdoa/#`, and one
-publisher per receiver (`tdoa/<id>/#`). Then point `mqtt.url` here at
-the VM broker (same wss URL and path the observers use for mqtt2.ve7kod.ca) with the collector login, and each site's `forward.py` at the
-same broker with its own login. Nothing else changes; the local broker can then go.
+Accounts live in `mqttAuth.subscribers` / `mqttAuth.publishers` of Ridgeline's `deploy/config.json`
+on the VM (passwords generated there, never printed), then `docker compose restart ridgelined`.
+Here each password is one line in `~/.config/tdoa/vm-<name>.pass` (0600). The old local stand-in
+broker (`tdoa-mosquitto`, 127.0.0.1:18839) is no longer used; its configs are kept as `*.bak-local-broker`.
