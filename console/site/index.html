@@ -20,9 +20,9 @@
 </header>
 
 <main class="wrap">
-  <div class="banner"><strong>Status, 20 Dec 2026:</strong> the Wio Tracker L1 version (0.1.1) has run on a real
-    board. It got a GPS lock, accepted the timing pulse every second, and stamped every packet it heard. The Heltec V4
-    version (0.1.0) and the new XIAO ESP32-S3 and Station G2 builds have not run on a board yet. The bench test comparing receivers is next.</div>
+  <div class="banner"><strong>Status, 21 Dec 2026:</strong> two Wio Tracker L1 receivers (0.1.1) are running about
+    13 m apart, each with a GPS lock and a working timing pulse, and every packet they hear is stamped. The bench test
+    comparing them is under way. The Heltec V4, XIAO ESP32-S3 and Station G2 builds (0.1.2) have not run on a board yet.</div>
 
   <section>
     <h2>The idea</h2>
@@ -77,7 +77,7 @@
       <tr><td>Timer resolution</td><td>12.5 ns</td><td>62.5 ns (still far finer than the radio's scatter)</td><td>12.5 ns</td><td>12.5 ns</td></tr>
       <tr><td>Sends data by</td><td>Wi-Fi to MQTT, or USB</td><td>USB only. A small computer such as a Pi Zero 2 W
         passes it on.</td><td>Wi-Fi to MQTT, or USB</td><td>Wi-Fi to MQTT, or USB</td></tr>
-      <tr><td>Firmware file</td><td><code>tdoa-receiver-0.1.0-v4-full.bin</code></td><td><code>tdoa-receiver-0.1.1-l1.uf2</code></td><td><code>tdoa-receiver-0.1.0-xiao-s3-full.bin</code></td><td><code>tdoa-receiver-0.1.0-station-g2-full.bin</code></td></tr>
+      <tr><td>Firmware file</td><td><code>tdoa-receiver-0.1.2-v4-full.bin</code></td><td><code>tdoa-receiver-0.1.1-l1.uf2</code></td><td><code>tdoa-receiver-0.1.2-xiao-s3-full.bin</code></td><td><code>tdoa-receiver-0.1.2-station-g2-full.bin</code></td></tr>
     </table></div>
     <p>Each receiver needs a LoRa antenna and a clear view of the sky for GPS.</p>
 
@@ -106,15 +106,15 @@
     <h2>Downloads</h2>
     <div class="table"><table>
       <tr><th>File</th><th>What it is</th><th>Size</th></tr>
-      <tr><td><a href="files/tdoa-receiver-0.1.0-v4-full.bin" download>tdoa-receiver-0.1.0-v4-full.bin</a><div class="hash">SHA-256 44bb3ccc3dac50ec3992f482c14d82a335f58625287043e50dd4291da0a1a10f</div></td><td>Heltec V4 firmware, complete image: write at address 0x0</td><td class="n">1.01 MB</td></tr>
-      <tr><td><a href="files/tdoa-receiver-0.1.0-xiao-s3-full.bin" download>tdoa-receiver-0.1.0-xiao-s3-full.bin</a><div class="hash">SHA-256 44f9cb2441175fcd73eabea60946f9dd3c942fa88e6887ad6dc3e7bf9a99983b</div></td><td>XIAO ESP32-S3 + Wio-SX1262 firmware (add a GPS module), complete image: write at address 0x0</td><td class="n">1.01 MB</td></tr>
-      <tr><td><a href="files/tdoa-receiver-0.1.0-station-g2-full.bin" download>tdoa-receiver-0.1.0-station-g2-full.bin</a><div class="hash">SHA-256 f18b3416948d8da09a79e82fb804b0930eb9c5e00428cffe7670e79b612e41f1</div></td><td>Station G2 firmware (add a GPS module and one PPS wire), complete image: write at address 0x0</td><td class="n">1.02 MB</td></tr>
+      <tr><td><a href="files/tdoa-receiver-0.1.2-v4-full.bin" download>tdoa-receiver-0.1.2-v4-full.bin</a><div class="hash">SHA-256 04517f15bb92c03473d85e0d7a15b8c5cf063a820fae70a289866f9a5a3ccc9a</div></td><td>Heltec V4 firmware, complete image: write at address 0x0</td><td class="n">1.01 MB</td></tr>
+      <tr><td><a href="files/tdoa-receiver-0.1.2-xiao-s3-full.bin" download>tdoa-receiver-0.1.2-xiao-s3-full.bin</a><div class="hash">SHA-256 88f9d9d5bfdda10fbf8d126e99b78517425ef604b3092ec8d08750dd89d2c67d</div></td><td>XIAO ESP32-S3 + Wio-SX1262 firmware (add a GPS module), complete image: write at address 0x0</td><td class="n">1.01 MB</td></tr>
+      <tr><td><a href="files/tdoa-receiver-0.1.2-station-g2-full.bin" download>tdoa-receiver-0.1.2-station-g2-full.bin</a><div class="hash">SHA-256 48d8fb7b90b1dec578afebd4d26f40e48bb291d0b084418f7fb1a007ce575e94</div></td><td>Station G2 firmware (add a GPS module and one PPS wire), complete image: write at address 0x0</td><td class="n">1.02 MB</td></tr>
       <tr><td><a href="files/tdoa-receiver-0.1.1-l1.uf2" download>tdoa-receiver-0.1.1-l1.uf2</a><div class="hash">SHA-256 5055b69fbf9759c29ff12181edaff35e3c9a9e33a2cf12ea568912dc5df8c1cf</div></td><td>Wio Tracker L1 firmware (any model): copy onto the board&#x27;s USB drive</td><td class="n">244.0 KB</td></tr>
       <tr><td><a href="files/forward.py" download>forward.py</a><div class="hash">SHA-256 b5659de0abacf1141a396773d665f2b23cef6539152e33b3411673db5cf2e13b</div></td><td>Site computer: passes a receiver&#x27;s USB output to MQTT, with a local log</td><td class="n">5.2 KB</td></tr>
       <tr><td><a href="files/collect.py" download>collect.py</a><div class="hash">SHA-256 7190792663af79ae0e339d1d44601e7b86ef148b06a09d6b3048759ec1741bfa</div></td><td>Bench test: records several receivers over USB into one file</td><td class="n">1.4 KB</td></tr>
       <tr><td><a href="files/compare.py" download>compare.py</a><div class="hash">SHA-256 eb1fcb8fe8def39ba21b5ebddac16d75ae5d315a7ff4f154c08cf8e2d19671a4</div></td><td>Bench test: compares the receivers&#x27; times and looks for causes</td><td class="n">3.0 KB</td></tr>
-      <tr><td><a href="files/tdoa-receiver-0.1.1-source.zip" download>tdoa-receiver-0.1.1-source.zip</a><div class="hash">SHA-256 d198888f83bc9ac43730ffa7689a37c13536665948c4858851bbcda2dd5bafee</div></td><td>Everything: firmware source for all four boards, tools, tests</td><td class="n">41.9 KB</td></tr>
-      <tr><td><a href="files/README.md" download>README.md</a><div class="hash">SHA-256 470034e3b92a19d5a46c937b1f2f899645d178f1e0b28fe78eca0da093205448</div></td><td>The project README (setup, output fields, tests)</td><td class="n">7.7 KB</td></tr>
+      <tr><td><a href="files/tdoa-receiver-0.1.2-source.zip" download>tdoa-receiver-0.1.2-source.zip</a><div class="hash">SHA-256 b61d1122f20d296e29333d24666aef5da9bfeddc59ff7d1abee36c42ac891482</div></td><td>Everything: firmware source for all four boards, tools, tests</td><td class="n">53.7 KB</td></tr>
+      <tr><td><a href="files/README.md" download>README.md</a><div class="hash">SHA-256 5331f676c2b7f21fddc428458badcbddf53efc579385a4fc65568c8f06f4d8f0</div></td><td>The project README (setup, output fields, tests)</td><td class="n">8.0 KB</td></tr>
     </table></div>
     <p class="small muted">The source zip has both firmware versions, the tools, the PC tests and a README. It builds
       with PlatformIO: <code>pio run -e heltec_v4</code> or <code>pio run -e wio_l1</code>.</p>
@@ -125,7 +125,7 @@
     <h3>Heltec V4</h3>
     <ol class="steps">
       <li>Attach the LoRa antenna and the GPS module first.</li>
-      <li>Write <code>tdoa-receiver-0.1.0-v4-full.bin</code> at address <code>0x0</code> with any ESP32-S3 flasher,
+      <li>Write <code>tdoa-receiver-0.1.2-v4-full.bin</code> at address <code>0x0</code> with any ESP32-S3 flasher,
         for example the web flasher at <a href="https://espressif.github.io/esptool-js/">espressif.github.io/esptool-js</a>.
         This replaces MeshCore and erases saved settings.</li>
       <li>Open a serial terminal at 115200 baud and type <code>set id rx1</code> (any short name), then <code>reboot</code>.</li>
