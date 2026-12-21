@@ -22,7 +22,7 @@
 <main class="wrap">
   <div class="banner"><strong>Status, 20 Dec 2026:</strong> the Wio Tracker L1 version (0.1.1) has run on a real
     board. It got a GPS lock, accepted the timing pulse every second, and stamped every packet it heard. The Heltec V4
-    version (0.1.0) and the new XIAO ESP32-S3 build have not run on a board yet. The bench test comparing receivers is next.</div>
+    version (0.1.0) and the new XIAO ESP32-S3 and Station G2 builds have not run on a board yet. The bench test comparing receivers is next.</div>
 
   <section>
     <h2>The idea</h2>
@@ -68,16 +68,16 @@
 
   <section>
     <h2>Hardware</h2>
-    <p>Each receiver is a LoRa board with GPS. Three kinds are supported, and they can be mixed:</p>
+    <p>Each receiver is a LoRa board with GPS. Four kinds are supported, and they can be mixed:</p>
     <div class="table"><table>
-      <tr><th></th><th>Heltec WiFi LoRa 32 V4 + L76K GPS module</th><th>Seeed Wio Tracker L1</th><th>Seeed XIAO ESP32-S3 + Wio-SX1262 kit</th></tr>
+      <tr><th></th><th>Heltec WiFi LoRa 32 V4 + L76K GPS module</th><th>Seeed Wio Tracker L1</th><th>Seeed XIAO ESP32-S3 + Wio-SX1262 kit</th><th>B&amp;Q Station G2</th></tr>
       <tr><td>Buy</td><td>Standard V4 (863–928 MHz, <em>not</em> the V4-R8) and an L76K module that plugs into its
-        GNSS connector. They are usually sold separately.</td><td>Any model (Lite, standard, Pro, E-Ink): all have the GPS on board.</td><td>The kit (under $20) plus a small GPS module that brings out its PPS pin.</td></tr>
-      <tr><td>Modification</td><td>None</td><td>One wire (below)</td><td>Wire the GPS module: four wires (below)</td></tr>
-      <tr><td>Timer resolution</td><td>12.5 ns</td><td>62.5 ns (still far finer than the radio's scatter)</td><td>12.5 ns</td></tr>
+        GNSS connector. They are usually sold separately.</td><td>Any model (Lite, standard, Pro, E-Ink): all have the GPS on board.</td><td>The kit (under $20) plus a small GPS module that brings out its PPS pin.</td><td>The G2 plus a GPS module for its Grove socket that also brings out PPS.</td></tr>
+      <tr><td>Modification</td><td>None</td><td>One wire (below)</td><td>Wire the GPS module: four wires (below)</td><td>GPS on the Grove socket, plus one PPS wire (below)</td></tr>
+      <tr><td>Timer resolution</td><td>12.5 ns</td><td>62.5 ns (still far finer than the radio's scatter)</td><td>12.5 ns</td><td>12.5 ns</td></tr>
       <tr><td>Sends data by</td><td>Wi-Fi to MQTT, or USB</td><td>USB only. A small computer such as a Pi Zero 2 W
-        passes it on.</td><td>Wi-Fi to MQTT, or USB</td></tr>
-      <tr><td>Firmware file</td><td><code>tdoa-receiver-0.1.0-v4-full.bin</code></td><td><code>tdoa-receiver-0.1.1-l1.uf2</code></td><td><code>tdoa-receiver-0.1.0-xiao-s3-full.bin</code></td></tr>
+        passes it on.</td><td>Wi-Fi to MQTT, or USB</td><td>Wi-Fi to MQTT, or USB</td></tr>
+      <tr><td>Firmware file</td><td><code>tdoa-receiver-0.1.0-v4-full.bin</code></td><td><code>tdoa-receiver-0.1.1-l1.uf2</code></td><td><code>tdoa-receiver-0.1.0-xiao-s3-full.bin</code></td><td><code>tdoa-receiver-0.1.0-station-g2-full.bin</code></td></tr>
     </table></div>
     <p>Each receiver needs a LoRa antenna and a clear view of the sky for GPS.</p>
 
@@ -86,6 +86,13 @@
       its <strong>TX</strong> to <strong>D7</strong>, and power it from <strong>3V3</strong> and <strong>GND</strong>
       (its RX to D6 is optional). Use a module that takes 3.3 V and brings PPS out as a real pin. Details in the
       README and on the <a href="notes.html#xiao-s3">questions page</a>.</p>
+
+    <h3>Station G2: adding the GPS</h3>
+    <p>Same program as the V4, with the G2's pins and the radio's boosted receive gain off (the G2 has its own
+      receive amplifier). Plug a GPS module into the <strong>Grove socket</strong> (its TX to GPIO7), and run one
+      extra wire from its <strong>PPS</strong> to <strong>GPIO16</strong>, because the socket carries no timing
+      pulse. Another free pin can be used with <code>set pps.pin</code>. Details in the README and on the
+      <a href="notes.html#station-g2">questions page</a>.</p>
 
     <h3>L1: the one-wire modification</h3>
     <p>The L1's GPS chip (L76KB) produces the timing pulse, but on the board it only reaches test pad
@@ -101,12 +108,13 @@
       <tr><th>File</th><th>What it is</th><th>Size</th></tr>
       <tr><td><a href="files/tdoa-receiver-0.1.0-v4-full.bin" download>tdoa-receiver-0.1.0-v4-full.bin</a><div class="hash">SHA-256 44bb3ccc3dac50ec3992f482c14d82a335f58625287043e50dd4291da0a1a10f</div></td><td>Heltec V4 firmware, complete image: write at address 0x0</td><td class="n">1.01 MB</td></tr>
       <tr><td><a href="files/tdoa-receiver-0.1.0-xiao-s3-full.bin" download>tdoa-receiver-0.1.0-xiao-s3-full.bin</a><div class="hash">SHA-256 44f9cb2441175fcd73eabea60946f9dd3c942fa88e6887ad6dc3e7bf9a99983b</div></td><td>XIAO ESP32-S3 + Wio-SX1262 firmware (add a GPS module), complete image: write at address 0x0</td><td class="n">1.01 MB</td></tr>
+      <tr><td><a href="files/tdoa-receiver-0.1.0-station-g2-full.bin" download>tdoa-receiver-0.1.0-station-g2-full.bin</a><div class="hash">SHA-256 f18b3416948d8da09a79e82fb804b0930eb9c5e00428cffe7670e79b612e41f1</div></td><td>Station G2 firmware (add a GPS module and one PPS wire), complete image: write at address 0x0</td><td class="n">1.02 MB</td></tr>
       <tr><td><a href="files/tdoa-receiver-0.1.1-l1.uf2" download>tdoa-receiver-0.1.1-l1.uf2</a><div class="hash">SHA-256 5055b69fbf9759c29ff12181edaff35e3c9a9e33a2cf12ea568912dc5df8c1cf</div></td><td>Wio Tracker L1 firmware (any model): copy onto the board&#x27;s USB drive</td><td class="n">244.0 KB</td></tr>
       <tr><td><a href="files/forward.py" download>forward.py</a><div class="hash">SHA-256 b5659de0abacf1141a396773d665f2b23cef6539152e33b3411673db5cf2e13b</div></td><td>Site computer: passes a receiver&#x27;s USB output to MQTT, with a local log</td><td class="n">5.2 KB</td></tr>
       <tr><td><a href="files/collect.py" download>collect.py</a><div class="hash">SHA-256 7190792663af79ae0e339d1d44601e7b86ef148b06a09d6b3048759ec1741bfa</div></td><td>Bench test: records several receivers over USB into one file</td><td class="n">1.4 KB</td></tr>
       <tr><td><a href="files/compare.py" download>compare.py</a><div class="hash">SHA-256 eb1fcb8fe8def39ba21b5ebddac16d75ae5d315a7ff4f154c08cf8e2d19671a4</div></td><td>Bench test: compares the receivers&#x27; times and looks for causes</td><td class="n">3.0 KB</td></tr>
-      <tr><td><a href="files/tdoa-receiver-0.1.1-source.zip" download>tdoa-receiver-0.1.1-source.zip</a><div class="hash">SHA-256 16cfd1ffa1e17e42c92d068576dc860cb17ef38a1070e2df370b01fd0a9b1c7f</div></td><td>Everything: firmware source for all three boards, tools, tests</td><td class="n">40.0 KB</td></tr>
-      <tr><td><a href="files/README.md" download>README.md</a><div class="hash">SHA-256 ca81ab51037bf615885eff37522499c71846ee1d3103ef8d8079c1a9fd69ea72</div></td><td>The project README (setup, output fields, tests)</td><td class="n">6.1 KB</td></tr>
+      <tr><td><a href="files/tdoa-receiver-0.1.1-source.zip" download>tdoa-receiver-0.1.1-source.zip</a><div class="hash">SHA-256 d198888f83bc9ac43730ffa7689a37c13536665948c4858851bbcda2dd5bafee</div></td><td>Everything: firmware source for all four boards, tools, tests</td><td class="n">41.9 KB</td></tr>
+      <tr><td><a href="files/README.md" download>README.md</a><div class="hash">SHA-256 470034e3b92a19d5a46c937b1f2f899645d178f1e0b28fe78eca0da093205448</div></td><td>The project README (setup, output fields, tests)</td><td class="n">7.7 KB</td></tr>
     </table></div>
     <p class="small muted">The source zip has both firmware versions, the tools, the PC tests and a README. It builds
       with PlatformIO: <code>pio run -e heltec_v4</code> or <code>pio run -e wio_l1</code>.</p>

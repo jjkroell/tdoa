@@ -1,25 +1,28 @@
 # MeshCore TDOA receiver
 
 Firmware that listens to MeshCore packets and stamps each one with GPS time. It never transmits on LoRa.
-Three boards are supported:
+Four boards are supported:
 
-| | Heltec WiFi LoRa 32 V4 + L76K module | Seeed Wio Tracker L1 (any model: Lite, standard, Pro, E-Ink) | Seeed XIAO ESP32-S3 + Wio-SX1262 kit + a GPS module |
-|---|---|---|---|
-| source | `src/main_v4.cpp`, env `heltec_v4` | `src/main_l1.cpp`, env `wio_l1` | `src/main_v4.cpp`, env `xiao_s3` (same program as the V4, other pins) |
-| GPS pulse | GPIO41 via the GNSS connector, no mod | **one wire: TP14 -> J6 P0.29** (see below) | **GPS module wired by hand**: PPS -> D0 (see below) |
-| timer | 80 MHz (12.5 ns a tick) | 16 MHz (62.5 ns a tick) | 80 MHz (12.5 ns a tick) |
-| output | USB, and Wi-Fi/MQTT | USB only: run `tools/forward.py` on a Pi at the site | USB, and Wi-Fi/MQTT |
-| flash file | `tdoa-receiver-0.1.0-v4-full.bin` | `tdoa-receiver-0.1.1-l1.uf2` | `tdoa-receiver-0.1.0-xiao-s3-full.bin` |
+| | Heltec WiFi LoRa 32 V4 + L76K module | Seeed Wio Tracker L1 (any model: Lite, standard, Pro, E-Ink) | Seeed XIAO ESP32-S3 + Wio-SX1262 kit + a GPS module | B&Q Station G2 + a Grove GPS module |
+|---|---|---|---|---|
+| source | `src/main_v4.cpp`, env `heltec_v4` | `src/main_l1.cpp`, env `wio_l1` | `src/main_v4.cpp`, env `xiao_s3` (same program as the V4, other pins) | `src/main_v4.cpp`, env `station_g2` (same program, other pins, boosted gain off) |
+| GPS pulse | GPIO41 via the GNSS connector, no mod | **one wire: TP14 -> J6 P0.29** (see below) | **GPS module wired by hand**: PPS -> D0 (see below) | GPS on the Grove socket **plus one PPS wire** -> GPIO16 (see below) |
+| timer | 80 MHz (12.5 ns a tick) | 16 MHz (62.5 ns a tick) | 80 MHz (12.5 ns a tick) | 80 MHz (12.5 ns a tick) |
+| output | USB, and Wi-Fi/MQTT | USB only: run `tools/forward.py` on a Pi at the site | USB, and Wi-Fi/MQTT | USB, and Wi-Fi/MQTT |
+| flash file | `tdoa-receiver-0.1.0-v4-full.bin` | `tdoa-receiver-0.1.1-l1.uf2` | `tdoa-receiver-0.1.0-xiao-s3-full.bin` | `tdoa-receiver-0.1.0-station-g2-full.bin` |
 
 **Status: the L1 version (0.1.1) has run on a real board (an L1 Lite, 20 Dec 2026): GPS lock, timing pulse
-accepted every second, every packet stamped at both header and end. The V4 and XIAO versions have not run on a board yet; both build.**
+accepted every second, every packet stamped at both header and end. The V4, XIAO and Station G2 versions have not run on a board yet; all build.**
 
 ## Build and flash
     ~/.platformio/penv/bin/pio run -e heltec_v4 -t upload --upload-port /dev/ttyACM0
     ~/.platformio/penv/bin/pio run -e wio_l1   -t upload --upload-port /dev/ttyACM0
     ~/.platformio/penv/bin/pio run -e xiao_s3  -t upload --upload-port /dev/ttyACM0
+    ~/.platformio/penv/bin/pio run -e station_g2 -t upload --upload-port /dev/ttyACM0
 XIAO: or write `tdoa-receiver-0.1.0-xiao-s3-full.bin` at address 0x0 the same way. If it will not take a flash,
 hold BOOT while plugging in USB.
+G2: or write `tdoa-receiver-0.1.0-station-g2-full.bin` at address 0x0 the same way (hold the program button while
+plugging in if it will not connect).
 V4: or write `tdoa-receiver-0.1.0-v4-full.bin` at address 0x0 with any ESP32-S3 flasher (this erases saved settings).
 L1: or double-tap reset so a USB drive appears and copy `tdoa-receiver-0.1.1-l1.uf2` onto it. This replaces
 MeshCore; copy a MeshCore .uf2 back the same way to undo.
@@ -40,6 +43,23 @@ The radio pins come from MeshCore's `xiao_s3_wio` board definition (NSS 41, DIO1
 MISO 8, MOSI 9, RX enable 38, DIO2 drives the RF switch, TCXO 1.8 V). There is no status LED: GPIO21 is shared
 with the kit's button. Settings, Wi-Fi/MQTT and output are exactly as on the V4; `hw` in the status reads
 `XIAO ESP32-S3 + Wio-SX1262`.
+
+## Station G2: adding the GPS
+The G2 has a Grove socket for an optional GPS, but the socket has no timing-pulse line, so the PPS needs one
+extra wire. Use a GPS module that takes 3.3 V and brings PPS out as a real pin.
+
+| GPS module | Station G2 | |
+|---|---|---|
+| TX | Grove socket, GPIO7 | NMEA at 9600 baud |
+| RX | Grove socket, GPIO15 | optional |
+| VCC / GND | Grove socket | check the module takes the socket's voltage |
+| PPS | **GPIO16**, by hand | or any of 1 2 8 9 10 17 18 39 40 41 42: `set pps.pin N`, then `reboot` |
+
+Check against the G2's schematic which of those pads you can reach before soldering. GPIO35-37 belong to the
+PSRAM; the radio, OLED (5, 6) and button (38) pins are taken. Radio pins from MeshCore's `station_g2` (they match
+Meshtastic's): NSS 11, DIO1 48, RESET 21, BUSY 47, SCK 12, MISO 14, MOSI 13, DIO2 drives the RF switch,
+TCXO 1.8 V. The SX1262's boosted receive gain is **off** in this build (the G2 has its own receive amplifier and
+MeshCore says it must be off on this board); `radio.lna` does nothing here. `hw` in the status reads `Station G2`.
 
 ## L1: the one-wire mod
 The L76KB's timing pulse (1PPS) only goes to test pad **TP14**. Solder a short thin wire from TP14 to the

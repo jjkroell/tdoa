@@ -1,6 +1,7 @@
 // MeshCore TDOA receiver for ESP32-S3 boards with an SX1262 and a GPS that gives a 1PPS pulse:
 //   - Heltec WiFi LoRa 32 V4 + its L76K GPS (default build)
 //   - Seeed XIAO ESP32-S3 + Wio-SX1262 kit + any small GPS module with a PPS pin (-D BOARD_XIAO_S3)
+//   - B&Q Station G2 + a GPS on its Grove socket, PPS wired by hand (-D BOARD_STATION_G2)
 // Receive only: nothing in this program transmits on LoRa.
 //
 // Two hardware-latched times are taken per packet from DIO1:
@@ -21,7 +22,22 @@ extern "C" esp_err_t esp_crt_bundle_attach(void *conf);
 
 #define FW_VERSION "0.1.0"
 
-#ifdef BOARD_XIAO_S3
+#if !defined(BOARD_XIAO_S3) && !defined(BOARD_STATION_G2)
+#define BOARD_HELTEC_V4 1
+#endif
+
+#ifdef BOARD_STATION_G2
+// B&Q Station G2 (radio pins from MeshCore's station_g2 and Meshtastic's station-common, which
+// agree). The GPS goes on the Grove socket: the GPS's TX to GPIO7, its RX to GPIO15. The Grove
+// socket has no PPS line, so PPS is one extra wire to a free GPIO, GPIO16 unless pps.pin says
+// otherwise. GPIO35-37 belong to the PSRAM. The G2 has its own receive amplifier, so the
+// SX1262's boosted receive gain stays OFF (MeshCore: must be off on this board).
+constexpr int LORA_NSS = 11, LORA_SCK = 12, LORA_MOSI = 13, LORA_MISO = 14, LORA_RST = 21, LORA_BUSY = 47, LORA_DIO1 = 48;
+constexpr int GPS_RX = 7, GPS_TX = 15, GPS_PPS = 16;   // RX/TX: ESP32 side; GPS_PPS is the default for pps.pin
+constexpr int STATUS_LED = -1;
+constexpr bool RX_BOOSTED = false;
+constexpr int PPS_PINS[] = {1, 2, 8, 9, 10, 16, 17, 18, 39, 40, 41, 42};   // free on the G2 and safe as inputs
+#elif defined(BOARD_XIAO_S3)
 // XIAO ESP32-S3 + Wio-SX1262 (radio pins from MeshCore's xiao_s3_wio variant). The GPS is
 // added by hand: PPS to D0 (GPIO1), the GPS's TX to D7 (GPIO44), its RX to D6 (GPIO43,
 // optional), power from 3V3. No status LED: GPIO21 is shared with the kit's button.
@@ -29,12 +45,14 @@ constexpr int LORA_NSS = 41, LORA_SCK = 7, LORA_MOSI = 9, LORA_MISO = 8, LORA_RS
 constexpr int LORA_RXEN = 38;   // receive-path enable on the Wio-SX1262; DIO2 drives the RF switch
 constexpr int GPS_RX = 44, GPS_TX = 43, GPS_PPS = 1;   // RX/TX: ESP32 side
 constexpr int STATUS_LED = -1;
+constexpr bool RX_BOOSTED = true;
 #else
 // Heltec V4 pins
 constexpr int LORA_NSS = 8, LORA_SCK = 9, LORA_MOSI = 10, LORA_MISO = 11, LORA_RST = 12, LORA_BUSY = 13, LORA_DIO1 = 14;
 constexpr int FEM_POWER = 7, FEM_CSD = 2, FEM_CTX_43 = 5, FEM_CPS_42 = 46;
 constexpr int GPS_EN = 34, GPS_RST = 42, GPS_WAKE = 40, GPS_RX = 39, GPS_TX = 38, GPS_PPS = 41;  // RX/TX: ESP32 side
 constexpr int STATUS_LED = 35;
+constexpr bool RX_BOOSTED = true;
 #endif
 
 // ---------- settings (kept in flash, set over USB) ----------
@@ -47,6 +65,9 @@ static Setting settings[] = {
   {"radio.freq", "freq", "909.0", false, ""}, {"radio.bw", "bw", "62.5", false, ""},
   {"radio.sf", "sf", "7", false, ""},       {"radio.cr", "cr", "5", false, ""},
   {"radio.lna", "lna", "1", false, ""},
+#ifdef BOARD_STATION_G2
+  {"pps.pin", "ppspin", "16", false, ""},
+#endif
 };
 static Preferences prefs;
 static Setting *findSetting(const String &k) { for (auto &s : settings) if (k == s.key) return &s; return nullptr; }
@@ -79,8 +100,16 @@ static uint32_t nowCap() {
   return c + (uint32_t)((uint64_t)(esp_timer_get_time() - u) * 80u);
 }
 
+static int ppsPin() {
+#ifdef BOARD_STATION_G2
+  int p = cfg("pps.pin").toInt();
+  for (int ok : PPS_PINS) if (p == ok) return p;
+#endif
+  return GPS_PPS;
+}
+
 static void startCapture() {
-  mcpwm_gpio_init(MCPWM_UNIT_0, MCPWM_CAP_0, GPS_PPS);
+  mcpwm_gpio_init(MCPWM_UNIT_0, MCPWM_CAP_0, ppsPin());
   mcpwm_gpio_init(MCPWM_UNIT_0, MCPWM_CAP_1, LORA_DIO1);
   mcpwm_capture_config_t c = {};
   c.cap_edge = MCPWM_POS_EDGE; c.cap_prescale = 1; c.capture_cb = onCapture;
@@ -102,7 +131,9 @@ struct Packet {
 static SPIClass loraSpi(FSPI);
 static SX1262 radio = new Module(LORA_NSS, LORA_DIO1, LORA_RST, LORA_BUSY, loraSpi);
 
-#ifdef BOARD_XIAO_S3
+#ifdef BOARD_STATION_G2
+static void startFrontEnd(bool) { femName = "Station G2"; }   // its amplifiers need no pins from us
+#elif defined(BOARD_XIAO_S3)
 static void startFrontEnd(bool) {   // no external amplifier; just enable the receive path
   femName = "XIAO ESP32-S3 + Wio-SX1262";
   pinMode(LORA_RXEN, OUTPUT); digitalWrite(LORA_RXEN, HIGH);
@@ -130,8 +161,8 @@ static int16_t startRadio() {
   int16_t st = radio.begin(cfg("radio.freq").toFloat(), cfg("radio.bw").toFloat(), cfg("radio.sf").toInt(), cfg("radio.cr").toInt(),
                            RADIOLIB_SX126X_SYNC_WORD_PRIVATE, -9, cfg("radio.sf").toInt() <= 8 ? 32 : 16, 1.8, false);
   if (st != RADIOLIB_ERR_NONE) return st;
-  radio.setCRC(1); radio.setDio2AsRfSwitch(true); radio.setRxBoostedGainMode(true);
-#ifndef BOARD_XIAO_S3
+  radio.setCRC(1); radio.setDio2AsRfSwitch(true); radio.setRxBoostedGainMode(RX_BOOSTED);
+#ifdef BOARD_HELTEC_V4
   uint8_t r = 0; radio.readRegister(0x8B5, &r, 1); r |= 1; radio.writeRegister(0x8B5, &r, 1);  // MeshCore's V4 receive patch
 #endif
   return RADIOLIB_ERR_NONE;
@@ -295,6 +326,12 @@ static void command(String l) {
     int sp = l.indexOf(' ', 4); String k = sp < 0 ? l.substring(4) : l.substring(4, sp), v = sp < 0 ? "" : l.substring(sp + 1);
     Setting *s = findSetting(k);
     if (!s) { Serial.println("# unknown setting; try: show"); return; }
+#ifdef BOARD_STATION_G2
+    if (k == "pps.pin") {
+      bool ok = false; for (int p : PPS_PINS) ok |= v.toInt() == p && String(p) == v;
+      if (!ok) { Serial.println("# pps.pin: one of 1 2 8 9 10 16 17 18 39 40 41 42"); return; }
+    }
+#endif
     if (k == "id" && (v.isEmpty() || v.length() > 32 || v.indexOf('/') >= 0 || v.indexOf('#') >= 0 || v.indexOf('+') >= 0)) { Serial.println("# id: 1-32 characters, no / # +"); return; }
     prefs.putString(s->nvs, v); Serial.printf("# %s saved; type reboot to apply\n", k.c_str());   // live value stays put: MQTT holds pointers to it
     return;
@@ -312,7 +349,7 @@ void setup() {
 
   pulseQ = xQueueCreate(8, sizeof(uint32_t)); packetQ = xQueueCreate(16, sizeof(Packet)); readyQ = xQueueCreate(32, sizeof(Packet));
 
-#ifndef BOARD_XIAO_S3   // the V4 powers and resets its own GPS; on the XIAO the module just runs from 3V3
+#ifdef BOARD_HELTEC_V4   // the V4 powers and resets its own GPS; elsewhere the module just runs from 3V3
   pinMode(GPS_EN, OUTPUT); digitalWrite(GPS_EN, LOW);
   pinMode(GPS_WAKE, OUTPUT); digitalWrite(GPS_WAKE, HIGH);
   pinMode(GPS_RST, OUTPUT); digitalWrite(GPS_RST, LOW); delay(20); digitalWrite(GPS_RST, HIGH);

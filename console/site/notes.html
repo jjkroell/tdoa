@@ -90,7 +90,8 @@
       <p class="ask">What about a Station G2?</p>
       <div class="banner"><strong>Short answer:</strong> yes, it would be a full, hardware-timed receiver. The G2 is an
         ESP32-S3 with an SX1262, the same chip pair as the V4 and the XIAO, so it is another pin-map build of the same
-        firmware. Not built yet.</div>
+        firmware. <strong>Update, 21 Dec:</strong> built (<code>tdoa-receiver-0.1.0-station-g2-full.bin</code> on the
+        downloads list), not yet run on a board.</div>
 
       <details class="sub" open id="g2-details">
         <summary><h3>What carries over, and what is different</h3></summary>
@@ -101,11 +102,13 @@
             <li><strong>Radio pins</strong> (from MeshCore's <code>station_g2</code> definition): NSS 11, DIO1 48, RESET 21,
               BUSY 47, SCK 12, MISO 14, MOSI 13, TCXO 1.8 V, DIO2 drives the RF switch. They match the G3's ESP32
               version.</li>
-            <li><strong>GPS</strong>: the board already has GPS serial on GPIO15/7. The GPS's <strong>PPS</strong> still
-              needs one wire to a free pin, because the timing pulse is the whole point.</li>
+            <li><strong>GPS</strong>: a module plugs into the G2's Grove socket (the GPS's TX to GPIO7, its RX to GPIO15).
+              The socket has no timing-pulse line, so the GPS's <strong>PPS</strong> needs one extra wire, to GPIO16 by
+              default. If GPIO16 is hard to reach, <code>set pps.pin</code> takes any of 1, 2, 8, 9, 10, 17, 18, 39, 40,
+              41 or 42 (check the schematic first).</li>
             <li><strong>Receive gain must stay off.</strong> The G2 has its own low-noise amplifier, and MeshCore warns
-              that the radio's boosted receive gain must be off on this board. The V4 build turns it on, so the G2 build
-              would not.</li>
+              that the radio's boosted receive gain must be off on this board. The V4 build turns it on; the G2 build leaves it
+              off.</li>
             <li><strong>The power amplifier doesn't matter</strong>: a receiver never transmits.</li>
           </ul>
           <p>A strong, well-sited G2 makes a good receiver: big antenna, good amplifier, and a hardware clock. It is a
