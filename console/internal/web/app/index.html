@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>TDOA Console</title>
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/app/vendor/leaflet/leaflet.css">
+<link rel="stylesheet" href="/app/app.css">
+<script src="/app/vendor/leaflet/leaflet.js" defer></script>
+<script src="/app/app.js" defer></script>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="#/map" title="Map">
+    <svg viewBox="0 0 48 48" class="mark" aria-hidden="true">
+      <circle cx="24" cy="24" r="3.5" class="dot"/><circle cx="24" cy="24" r="10" class="ring r1"/>
+      <circle cx="24" cy="24" r="17" class="ring r2"/><circle cx="24" cy="24" r="23" class="ring r3"/>
+    </svg>
+    <span>TDOA<span class="thin"> Console</span></span>
+  </a>
+  <div class="mode" role="group" aria-label="Data source">
+    <button id="mode-live" class="on" type="button">Live</button>
+    <button id="mode-sim" type="button">Simulation</button>
+  </div>
+  <div class="pulse" id="pulse" title="Transmissions in the last minute">
+    <span class="beat"></span><b id="rate">0</b><span class="unit">/min</span>
+  </div>
+  <div class="stats" id="topstats"></div>
+  <div class="spacer"></div>
+  <button class="user" id="user-btn" type="button" aria-haspopup="menu"><span id="user-name">…</span><span class="role" id="user-role"></span></button>
+  <div class="menu" id="user-menu" hidden role="menu">
+    <button type="button" data-act="password" role="menuitem">Change password</button>
+    <button type="button" data-act="others" role="menuitem">Sign out other sessions</button>
+    <button type="button" data-act="logout" role="menuitem">Sign out</button>
+  </div>
+</header>
+
+<nav class="rail" aria-label="Sections">
+  <a href="#/map" data-view="map"><svg viewBox="0 0 24 24"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zm0 0v14m6-12v14"/></svg><span>Map</span></a>
+  <a href="#/nodes" data-view="nodes"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2.5"/><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="10.5"/></svg><span>Nodes</span></a>
+  <a href="#/receivers" data-view="receivers"><svg viewBox="0 0 24 24"><path d="M12 13v8M8 21h8M12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6.3 4.3a8 8 0 0 0 0 11.4M17.7 4.3a8 8 0 0 1 0 11.4"/></svg><span>Receivers</span></a>
+  <a href="#/events" data-view="events"><svg viewBox="0 0 24 24"><path d="M3 6h4M3 12h9M3 18h6M14 6h7M17 12h4M12 18h9"/></svg><span>Timing</span></a>
+  <a href="#/calibrate" data-view="calibrate"><svg viewBox="0 0 24 24"><path d="M12 3v3m0 12v3M3 12h3m12 0h3"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.5"/></svg><span>Calibrate</span></a>
+  <a href="#/admin" data-view="admin" class="admin-only"><svg viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6l-8-3z"/></svg><span>Admin</span></a>
+</nav>
+
+<main id="main">
+  <section id="view-map" class="view">
+    <div id="map"></div>
+    <div class="map-tools" id="map-tools">
+      <div class="seg" id="base-seg" role="group" aria-label="Base map">
+        <button data-base="dark" class="on" type="button">Dark</button><button data-base="osm" type="button">Street</button><button data-base="topo" type="button">Terrain</button>
+      </div>
+      <div class="layers" id="layer-toggles"></div>
+    </div>
+    <div class="legend" id="legend">
+      <div class="lg-title">Where the node probably is</div>
+      <div class="ramp"></div>
+      <div class="lg-scale"><span>less likely</span><span>more likely</span></div>
+      <div class="lg-keys">
+        <span><i class="k rx"></i>receiver</span><span><i class="k est"></i>estimate ±1σ</span><span><i class="k ref"></i>reference estimate</span><span><i class="k refpos"></i>reference position</span><span><i class="k weak"></i>rough (Rough layer)</span><span class="sim-only"><i class="k truth"></i>true position (sim)</span>
+      </div>
+    </div>
+    <aside class="drawer" id="drawer" hidden>
+      <button class="close" id="drawer-close" type="button" aria-label="Close">×</button>
+      <div id="drawer-body"></div>
+    </aside>
+    <div class="ticker" id="ticker" aria-live="off"></div>
+  </section>
+
+  <section id="view-nodes" class="view page" hidden></section>
+  <section id="view-receivers" class="view page" hidden></section>
+  <section id="view-events" class="view page" hidden></section>
+  <section id="view-calibrate" class="view page" hidden></section>
+  <section id="view-admin" class="view page" hidden></section>
+</main>
+
+<div class="modal" id="modal" hidden>
+  <div class="modal-card" role="dialog" aria-modal="true">
+    <div id="modal-body"></div>
+  </div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+</body>
+</html>

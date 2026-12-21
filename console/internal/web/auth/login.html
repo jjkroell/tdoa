@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Sign in · TDOA</title>
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/auth/login.css">
+<script src="/auth/qrcode.js" defer></script>
+<script src="/auth/login.js" defer></script>
+</head>
+<body>
+<canvas id="bg" aria-hidden="true"></canvas>
+<main class="card">
+  <div class="brand">
+    <svg viewBox="0 0 48 48" class="mark" aria-hidden="true">
+      <circle cx="24" cy="24" r="3.5" class="dot"/>
+      <circle cx="24" cy="24" r="10" class="ring r1"/>
+      <circle cx="24" cy="24" r="17" class="ring r2"/>
+      <circle cx="24" cy="24" r="23" class="ring r3"/>
+    </svg>
+    <div>
+      <h1>TDOA Console</h1>
+      <p class="sub">Private · signed-in access only</p>
+    </div>
+  </div>
+
+  <form id="f-pass" autocomplete="on">
+    <label>Username<input id="u" name="username" autocomplete="username" required maxlength="64" autofocus></label>
+    <label>Password<input id="p" name="password" type="password" autocomplete="current-password" required maxlength="256"></label>
+    <button type="submit">Continue</button>
+  </form>
+
+  <form id="f-totp" hidden>
+    <p class="hint">Enter the 6-digit code from your authenticator app.</p>
+    <label>Code<input id="c" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" maxlength="7" required></label>
+    <button type="submit">Sign in</button>
+  </form>
+
+  <form id="f-enroll" hidden>
+    <p class="hint"><strong>Second factor required.</strong> Scan this with an authenticator app (Aegis, 2FAS, Google Authenticator, 1Password…), then enter the code it shows.</p>
+    <div class="qr"><img id="qr" alt="QR code for the authenticator app"></div>
+    <details><summary>Can't scan? Enter the key by hand</summary><code id="secret"></code></details>
+    <label>Code<input id="c2" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9 ]{6,7}" maxlength="7" required></label>
+    <button type="submit">Finish setup</button>
+  </form>
+
+  <p id="msg" role="alert"></p>
+  <p class="foot"><a href="/">About the project</a></p>
+</main>
+</body>
+</html>

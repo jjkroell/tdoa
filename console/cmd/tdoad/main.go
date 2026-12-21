@@ -1,0 +1,369 @@
+// tdoad is the TDOA collector and console: it subscribes to receiver
+// traffic, keeps it in its own private database, locates transmitters, and
+// serves the public project page plus the signed-in console.
+//
+//	tdoad serve  [-config FILE]
+//	tdoad user add NAME [admin|viewer]   one-time password written to a 0600 file
+//	tdoad user reset NAME                new one-time password + clears TOTP
+//	tdoad user list
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"flag"
+	"fmt"
+	"log"
+	"net"
+	"net/http"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"syscall"
+	"time"
+
+	"tdoaweb/internal/auth"
+	"tdoaweb/internal/engine"
+	"tdoaweb/internal/ingest"
+	"tdoaweb/internal/sim"
+	"tdoaweb/internal/store"
+	"tdoaweb/internal/web"
+)
+
+const version = "1.0.0"
+
+type config struct {
+	Listen        []string          `json:"listen"`
+	DB            string            `json:"db"`
+	KeyFile       string            `json:"keyFile"`
+	SiteDir       string            `json:"siteDir"`
+	TileCache     string            `json:"tileCache"`
+	TrustProxy    bool              `json:"trustProxy"`
+	AllowOrigins  []string          `json:"allowOrigins"`
+	InsecureLocal bool              `json:"insecureLocal"`
+	MQTT          ingest.MQTTConfig `json:"mqtt"`
+}
+
+func home(p string) string {
+	if strings.HasPrefix(p, "~/") {
+		h, _ := os.UserHomeDir()
+		return filepath.Join(h, p[2:])
+	}
+	return p
+}
+
+func defaultConfigPath() string {
+	if p := os.Getenv("TDOA_CONFIG"); p != "" {
+		return p
+	}
+	return home("~/.config/tdoa/tdoad.json")
+}
+
+func loadConfig(path string) (*config, error) {
+	c := &config{
+		Listen:     []string{"127.0.0.1:8150", "[::1]:8150"},
+		DB:         "~/.local/share/tdoa/tdoa.db",
+		KeyFile:    "~/.config/tdoa/secret.key",
+		TileCache:  "~/.cache/tdoa/tiles",
+		TrustProxy: true,
+	}
+	b, err := os.ReadFile(path)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return nil, err
+	}
+	if err == nil {
+		if st, _ := os.Stat(path); st != nil && st.Mode().Perm()&0o022 != 0 {
+			return nil, fmt.Errorf("%s is writable by others; chmod 600 it", path)
+		}
+		d := json.NewDecoder(strings.NewReader(string(b)))
+		d.DisallowUnknownFields()
+		if err := d.Decode(c); err != nil {
+			return nil, fmt.Errorf("%s: %w", path, err)
+		}
+	}
+	c.DB, c.KeyFile, c.TileCache, c.SiteDir = home(c.DB), home(c.KeyFile), home(c.TileCache), home(c.SiteDir)
+	c.MQTT.PassFile = home(c.MQTT.PassFile)
+	for _, l := range c.Listen {
+		host, _, err := net.SplitHostPort(l)
+		if err != nil {
+			return nil, fmt.Errorf("listen %q: %w", l, err)
+		}
+		if ip := net.ParseIP(host); ip == nil || !ip.IsLoopback() {
+			log.Printf("WARNING: listening on %s, not loopback only. The console expects to sit behind the tunnel.", l)
+		}
+	}
+	return c, nil
+}
+
+func main() {
+	log.SetFlags(log.LstdFlags)
+	if len(os.Args) < 2 {
+		usage()
+	}
+	switch os.Args[1] {
+	case "serve":
+		fs := flag.NewFlagSet("serve", flag.ExitOnError)
+		cfgPath := fs.String("config", defaultConfigPath(), "config file")
+		fs.Parse(os.Args[2:])
+		serve(*cfgPath)
+	case "user":
+		userCmd(os.Args[2:])
+	case "sim":
+		// tdoad sim on|off: start or stop the simulator at the next service start.
+		if len(os.Args) < 3 || (os.Args[2] != "on" && os.Args[2] != "off") {
+			usage()
+		}
+		cfg, err := loadConfig(defaultConfigPath())
+		if err != nil {
+			log.Fatal(err)
+		}
+		st, _ := openAll(cfg)
+		v := map[string]string{"on": "1", "off": "0"}[os.Args[2]]
+		st.SetSetting("sim.running", v)
+		st.Close()
+		fmt.Println("simulator", os.Args[2], "from the next restart")
+	case "reference":
+		referenceCmd(os.Args[2:])
+	case "version":
+		fmt.Println(version)
+	default:
+		usage()
+	}
+}
+
+func usage() {
+	fmt.Fprintln(os.Stderr, "usage: tdoad serve [-config FILE] | tdoad user add NAME [admin|viewer] | tdoad user reset NAME | tdoad user list | tdoad reference list | tdoad reference add PUBKEY LAT LON [NAME] [NOTE] | tdoad reference remove PUBKEY")
+	os.Exit(2)
+}
+
+func openAll(cfg *config) (*store.Store, *auth.Sealer) {
+	os.MkdirAll(filepath.Dir(cfg.KeyFile), 0o700)
+	seal, err := auth.LoadOrCreateKey(cfg.KeyFile)
+	if err != nil {
+		log.Fatalf("key: %v", err)
+	}
+	st, err := store.Open(cfg.DB)
+	if err != nil {
+		log.Fatalf("db: %v", err)
+	}
+	return st, seal
+}
+
+func serve(cfgPath string) {
+	cfg, err := loadConfig(cfgPath)
+	if err != nil {
+		log.Fatal(err)
+	}
+	st, seal := openAll(cfg)
+	defer st.Close()
+
+	hub := web.NewHub()
+	in := ingest.New(st)
+	in.OnLive = hub.Publish
+	in.UseHeader = func() bool { return st.Setting("stamp", "end") == "header" }
+	eng := engine.New(st)
+	sm := sim.New(in, st)
+	ms := &ingest.MQTTState{}
+
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+
+	go func() {
+		t := time.NewTicker(time.Second)
+		defer t.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				in.Flush(true)
+				return
+			case <-t.C:
+				in.Flush(false)
+			}
+		}
+	}()
+	go eng.Run(ctx)
+
+	closeMQTT, err := ingest.RunMQTT(cfg.MQTT, in, ms)
+	if err != nil {
+		log.Fatalf("mqtt: %v", err)
+	}
+	defer closeMQTT()
+
+	srv := web.New(web.Config{SiteDir: cfg.SiteDir, TileCache: cfg.TileCache, TrustProxy: cfg.TrustProxy,
+		AllowOrigins: cfg.AllowOrigins, Version: version, InsecureLocal: cfg.InsecureLocal}, st, seal, eng, in, sm, ms, hub)
+	go srv.Housekeep(ctx)
+	sm.Resume()
+
+	if n := st.CountAdmins(); n == 0 {
+		log.Printf("no admin account yet: run  tdoad user add <name> admin")
+	}
+	hs := &http.Server{Handler: srv, ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 30 * time.Second, IdleTimeout: 120 * time.Second,
+		MaxHeaderBytes: 32 << 10}
+	for _, l := range cfg.Listen {
+		ln, err := net.Listen("tcp", l)
+		if err != nil {
+			log.Fatalf("listen %s: %v", l, err)
+		}
+		log.Printf("tdoad %s listening on %s", version, l)
+		go hs.Serve(ln)
+	}
+	<-ctx.Done()
+	log.Printf("shutting down")
+	sm.Halt()
+	sh, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	hs.Shutdown(sh)
+}
+
+// ---------- user management (local shell only) ----------
+
+func userCmd(args []string) {
+	if len(args) < 1 {
+		usage()
+	}
+	cfg, err := loadConfig(defaultConfigPath())
+	if err != nil {
+		log.Fatal(err)
+	}
+	st, _ := openAll(cfg)
+	defer st.Close()
+	switch args[0] {
+	case "list":
+		us, _ := st.Users()
+		for _, u := range us {
+			fmt.Printf("%-20s %-7s totp=%v disabled=%v\n", u.Username, u.Role, u.TOTPOn, u.Disabled)
+		}
+	case "add":
+		if len(args) < 2 {
+			usage()
+		}
+		role := "admin"
+		if len(args) > 2 {
+			role = args[2]
+		}
+		if role != "admin" && role != "viewer" {
+			log.Fatal("role must be admin or viewer")
+		}
+		pw := auth.RandomPassword()
+		h, _ := auth.HashPassword(pw)
+		if _, err := st.CreateUser(args[1], h, role, true); err != nil {
+			log.Fatalf("create: %v", err)
+		}
+		st.Audit("(shell)", "", "user.create", args[1]+" "+role)
+		writeOneTime(cfg, args[1], pw)
+	case "reset":
+		if len(args) < 2 {
+			usage()
+		}
+		u, err := st.UserByName(args[1])
+		if err != nil {
+			log.Fatal("no such user")
+		}
+		pw := auth.RandomPassword()
+		h, _ := auth.HashPassword(pw)
+		st.SetPassword(u.ID, h, true)
+		st.ResetTOTP(u.ID)
+		st.DeleteSessions(u.ID)
+		st.Audit("(shell)", "", "user.reset", args[1])
+		writeOneTime(cfg, args[1], pw)
+	default:
+		usage()
+	}
+}
+
+// ---------- reference nodes (local shell only) ----------
+
+var pubkeyRe = regexp.MustCompile(`^[0-9A-F]{64}$`)
+
+func referenceCmd(args []string) {
+	if len(args) < 1 {
+		usage()
+	}
+	cfg, err := loadConfig(defaultConfigPath())
+	if err != nil {
+		log.Fatal(err)
+	}
+	st, _ := openAll(cfg)
+	defer st.Close()
+	key := func(a string) string {
+		k := strings.ToUpper(strings.TrimPrefix(a, "pk:"))
+		if !pubkeyRe.MatchString(k) {
+			log.Fatal("PUBKEY must be the full 64-hex public key")
+		}
+		return k
+	}
+	switch args[0] {
+	case "list":
+		ns, err := st.References(context.Background(), false)
+		if err != nil {
+			log.Fatal(err)
+		}
+		for _, n := range ns {
+			fmt.Printf("%-24s %s  %.6f %.6f  events=%d multi=%d  %s\n", n.Name, n.Key[3:11], *n.RefLat, *n.RefLon, n.Events, n.Multi, n.Note)
+		}
+	case "add":
+		if len(args) < 4 {
+			usage()
+		}
+		k := key(args[1])
+		var lat, lon float64
+		if _, err := fmt.Sscan(args[2], &lat); err != nil || lat < -90 || lat > 90 {
+			log.Fatal("bad LAT")
+		}
+		if _, err := fmt.Sscan(args[3], &lon); err != nil || lon < -180 || lon > 180 {
+			log.Fatal("bad LON")
+		}
+		name, note := "", ""
+		if len(args) > 4 {
+			name = args[4]
+		}
+		if len(args) > 5 {
+			note = args[5]
+		}
+		if len(note) > 200 {
+			note = note[:200]
+		}
+		created, err := st.PreReference(k, name, lat, lon, note)
+		if err != nil {
+			log.Fatal(err)
+		}
+		st.InvalidateSim(false)
+		st.Audit("(shell)", "", "node.reference", fmt.Sprintf("pk:%s on=true %.6f,%.6f", k, lat, lon))
+		if created {
+			fmt.Println("marked (not heard by a receiver yet)")
+		} else {
+			fmt.Println("marked")
+		}
+	case "remove":
+		if len(args) < 2 {
+			usage()
+		}
+		k := key(args[1])
+		if err := st.SetReference("pk:"+k, false, nil, nil, ""); err != nil {
+			log.Fatal(err)
+		}
+		st.InvalidateSim(false)
+		st.Audit("(shell)", "", "node.reference", "pk:"+k+" on=false")
+		fmt.Println("unmarked")
+	default:
+		usage()
+	}
+}
+
+// writeOneTime puts a one-time password in a private file rather than on
+// the terminal (where it would land in scrollback and logs).
+func writeOneTime(cfg *config, name, pw string) {
+	dir := filepath.Dir(cfg.KeyFile)
+	p := filepath.Join(dir, "one-time-password-"+name+".txt")
+	os.Remove(p)
+	f, err := os.OpenFile(p, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+	if err != nil {
+		log.Fatal(err)
+	}
+	fmt.Fprintf(f, "%s\n", pw)
+	f.Close()
+	fmt.Printf("One-time password for %s written to %s (mode 600).\nSign in, set up the authenticator app, choose a new password, then delete the file.\n", name, p)
+}

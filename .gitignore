@@ -1,0 +1,17 @@
+# builds
+console/tdoad
+firmware/.pio/
+__pycache__/
+*.pyc
+# release files: rebuilt from source, served from console/site/files on the box
+*.bin
+*.uf2
+*.zip
+# never: databases, keys, passwords, local config
+*.db
+*.db-*
+*.key
+*.pass
+*.pkl
+one-time-password-*
+.env

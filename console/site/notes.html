@@ -1,0 +1,419 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Questions and notes · MeshCore TDOA</title>
+<meta name="description" content="Answers to questions about MeshCore TDOA: receivers, timing, calibration and results.">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<script src="notes.js" defer></script>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <p class="kicker"><a class="plain" href="/">MeshCore TDOA</a> · questions and notes</p>
+    <h1>Questions and notes</h1>
+    <p class="lede">Answers to questions as they come up: receivers, timing, calibration and results. Newest first.
+      Select a question to open it.</p>
+  </div>
+</header>
+
+<main class="wrap">
+  <nav class="toc card">
+    <div class="toc-head"><strong>Questions</strong>
+      <span class="toc-actions"><button type="button" id="open-all">Expand all</button><button type="button" id="close-all">Collapse all</button></span></div>
+    <ol>
+      <li><a href="#references">Can an admin give a position to any repeater, or only to ones that feed the system?</a> <span class="muted small">21 Dec 2026</span></li>
+      <li><a href="#station-g2">What about a Station G2?</a> <span class="muted small">21 Dec 2026</span></li>
+      <li><a href="#station-g3">Can a Station G3 running virtual companions be a receiver if a GPS is added?</a> <span class="muted small">21 Dec 2026</span></li>
+      <li><a href="#xiao-s3">Could a XIAO ESP32-S3 with the Wio-SX1262 be a micro-sized receiver?</a> <span class="muted small">21 Dec 2026</span></li>
+      <li><a href="#receiver-timing">What makes a node suitable, and how does it time a LoRa frame?</a> <span class="muted small">21 Dec 2026</span></li>
+    </ol>
+  </nav>
+
+  <!-- Each question: one <details class="q"> with an id, newest at the top; add it to the list above too. -->
+
+  <details class="q" id="references">
+    <summary>
+      <h2>Can an admin give a position to any repeater, or only to ones that feed the system?</h2>
+      <span class="meta">21 Dec 2026 · calibration, references</span>
+    </summary>
+    <div class="body">
+      <p class="ask">Admins can add a known latitude and longitude to nodes in the TDOA system. Is that for any
+        repeater, or only ones that feed it?</p>
+      <div class="banner"><strong>Short answer:</strong> any node at all. A reference is a <em>transmitter</em> whose
+        position is known. It does not need to run special firmware, feed the system, or know it is being used. It only
+        has to be <em>heard</em> by the receivers.</div>
+
+      <details class="sub" open id="ref-two-kinds">
+        <summary><h3>Two different kinds of position</h3></summary>
+        <div class="body">
+          <div class="table"><table>
+            <tr><th></th><th>Receivers (the ones that feed)</th><th>References (any node)</th></tr>
+            <tr><td>What it is</td><td>A TDOA receiver: L1, V4, XIAO…</td><td>Any MeshCore node that transmits: usually a repeater</td></tr>
+            <tr><td>Where its position comes from</td><td>Its own GPS, automatically. An admin can pin it instead.</td><td>An admin enters it, after checking it</td></tr>
+            <tr><td>What it is for</td><td>The fixed points every calculation is measured from</td><td>Calibration: its known distance to each receiver reveals each receiver's fixed delay</td></tr>
+          </table></div>
+        </div>
+      </details>
+
+      <details class="sub" open id="ref-good">
+        <summary><h3>What makes a good reference</h3></summary>
+        <div class="body">
+          <ul>
+            <li><strong>A position you are sure of to within a few metres</strong>: a repeater you installed, or one at
+              a known site. A wrong reference skews every receiver, which is why the system never trusts a node's own
+              advertised position by itself. Advertised positions are only offered as suggestions on the Calibrate
+              page.</li>
+            <li><strong>Heard by several receivers</strong>, and often. Calibration needs the same transmission at two or
+              more receivers. Automatic calibration waits for at least 50 reference packets per receiver.</li>
+            <li><strong>Busy</strong>: repeaters are ideal, because every packet they relay is a free timing sample.</li>
+            <li><strong>Several of them, in different directions</strong>, so each receiver is checked against more than
+              one path.</li>
+          </ul>
+          <p>To set one: open the node (on the map or the Nodes page) and choose <em>Mark as reference…</em>, or pick it
+            from <em>Suggested references</em> on the Calibrate page. Admins only. A node heard by just one receiver can
+            be marked, but it does nothing until a second receiver hears it.</p>
+        </div>
+      </details>
+    </div>
+  </details>
+
+  <details class="q" id="station-g2">
+    <summary>
+      <h2>What about a Station G2?</h2>
+      <span class="meta">21 Dec 2026 · hardware, ESP32-S3</span>
+    </summary>
+    <div class="body">
+      <p class="ask">What about a Station G2?</p>
+      <div class="banner"><strong>Short answer:</strong> yes, it would be a full, hardware-timed receiver. The G2 is an
+        ESP32-S3 with an SX1262, the same chip pair as the V4 and the XIAO, so it is another pin-map build of the same
+        firmware. Not built yet.</div>
+
+      <details class="sub" open id="g2-details">
+        <summary><h3>What carries over, and what is different</h3></summary>
+        <div class="body">
+          <ul>
+            <li><strong>Hardware timing</strong> with the ESP32-S3's capture unit (12.5 ns), and <strong>Wi-Fi</strong>
+              straight to the broker, as on the V4 and XIAO.</li>
+            <li><strong>Radio pins</strong> (from MeshCore's <code>station_g2</code> definition): NSS 11, DIO1 48, RESET 21,
+              BUSY 47, SCK 12, MISO 14, MOSI 13, TCXO 1.8 V, DIO2 drives the RF switch. They match the G3's ESP32
+              version.</li>
+            <li><strong>GPS</strong>: the board already has GPS serial on GPIO15/7. The GPS's <strong>PPS</strong> still
+              needs one wire to a free pin, because the timing pulse is the whole point.</li>
+            <li><strong>Receive gain must stay off.</strong> The G2 has its own low-noise amplifier, and MeshCore warns
+              that the radio's boosted receive gain must be off on this board. The V4 build turns it on, so the G2 build
+              would not.</li>
+            <li><strong>The power amplifier doesn't matter</strong>: a receiver never transmits.</li>
+          </ul>
+          <p>A strong, well-sited G2 makes a good receiver: big antenna, good amplifier, and a hardware clock. It is a
+            better fit than the Linux G3, and the same effort as the ESP32 G3.</p>
+        </div>
+      </details>
+    </div>
+  </details>
+
+  <details class="q" id="station-g3">
+    <summary>
+      <h2>Can a Station G3 running virtual companions be a receiver if a GPS is added?</h2>
+      <span class="meta">21 Dec 2026 · hardware, Linux, GPS timing</span>
+    </summary>
+    <div class="body">
+      <p class="ask">Can we use a Station G3 with virtual companions, if we add a GPS module to it?</p>
+      <div class="banner"><strong>Short answer:</strong> yes, but on the Linux version it would be a weaker kind of
+        receiver: timed by software, not hardware. The ESP32 version of the G3 would be a full receiver, the same
+        port as the XIAO. Neither has been built.</div>
+
+      <details class="sub" open id="g3-linux">
+        <summary><h3>The Linux kit (Raspberry Pi + openHop)</h3></summary>
+        <div class="body">
+          <p>Here the SX1262 is driven by openHop, Python on the Pi, over SPI. There is no microcontroller with a capture
+            timer between the radio and the clock, so the radio's DIO1 pin (BCM22) is seen as a Linux GPIO interrupt.</p>
+          <p>Linux can still time that edge. The kernel records a timestamp in the interrupt handler, and the
+            GPIO library hands it to the program with each edge. The GPS pulse can discipline the Pi's clock to UTC with
+            the standard <code>pps-gpio</code> driver and <code>chrony</code>. So every packet would get a UTC time; the
+            question is how much it wobbles:</p>
+          <div class="table"><table>
+            <tr><th>Board</th><th>How the edge is timed</th><th>Typical error</th></tr>
+            <tr><td>L1, V4, XIAO</td><td>Hardware capture register</td><td class="n">12.5–62.5 ns</td></tr>
+            <tr><td>G3 Linux kit</td><td>Kernel interrupt timestamp</td><td class="n">a few µs, with occasional spikes of tens of µs</td></tr>
+          </table></div>
+          <p>The radio's own scatter is already microseconds, so a software-timed receiver may still be useful: the solver
+            tolerates outliers, and many packets average out. Spikes get worse when the Pi is busy, for example while
+            repeating, serving companions or running RemoteTerm. That has to be measured, not assumed: the side-by-side
+            bench test with the L1 would show it directly.</p>
+        </div>
+      </details>
+
+      <details class="sub" open id="g3-needs">
+        <summary><h3>What it would need</h3></summary>
+        <div class="body">
+          <ol>
+            <li><strong>A GPS module with a PPS pin, and one extra wire.</strong> The G3's Grove GPS socket carries only
+              power and serial data (UART0, BCM14/15), with no PPS line. Wire the module's PPS to a free header pin.
+              <strong>BCM4</strong> (header pin 7) is free on the G3 and is the default pin of the <code>pps-gpio</code>
+              driver.</li>
+            <li><strong>Clock setup on the Pi</strong>: <code>dtoverlay=pps-gpio,gpiopin=4</code>, plus chrony using the
+              PPS for the exact second and the GPS's NMEA for which second it is.</li>
+            <li><strong>A change to openHop</strong>: when a packet arrives, take the kernel timestamp of the DIO1 edge
+              and publish it in the receivers' MQTT format (time, frequency error, SNR, the raw packet), so the TDOA
+              server treats it like any other receiver. Optionally also enable the header interrupt for the second
+              timestamp.</li>
+          </ol>
+          <p>The virtual companions don't matter either way: they sit on top of openHop, and the timing hook would be in
+            its radio driver. One catch: a G3 that also repeats spends time transmitting and hears nothing meanwhile. A
+            receive-only station is cleaner, but a repeating one still works.</p>
+        </div>
+      </details>
+
+      <details class="sub" open id="g3-esp32">
+        <summary><h3>The ESP32 version of the G3</h3></summary>
+        <div class="body">
+          <p>The Station G3 also comes in an ESP32-S3 version (MeshCore's <code>station_g3_esp32</code>: DIO1 on GPIO48,
+            GPS serial on GPIO15/7). That is the same chip as the V4 and the XIAO, so it gets hardware capture
+            (12.5 ns) and Wi-Fi straight to the broker. It needs the GPS's PPS wired to a free capture pin, and a pin map
+            like the XIAO build's. It is the better choice if the goal is a G3 that times as well as the small boards.</p>
+        </div>
+      </details>
+    </div>
+  </details>
+
+  <details class="q" id="xiao-s3">
+    <summary>
+      <h2>Could a XIAO ESP32-S3 with the Wio-SX1262 be a micro-sized receiver?</h2>
+      <span class="meta">21 Dec 2026 · hardware, ESP32-S3, GPS</span>
+    </summary>
+    <div class="body">
+      <p class="ask">The XIAO ESP32-S3 with the Wio-SX1262 is under $20. If a PPS can be tied in and it works, it would be
+        a micro-sized node.</p>
+      <div class="banner"><strong>Short answer:</strong> yes, it should work, and it is mostly a pin change. It is the
+        same processor as the Heltec V4 (ESP32-S3) and the same radio as both existing receivers (SX1262). The only
+        thing to add is a small GPS module with a PPS pin. Firmware built (see below), not yet tested on a board.</div>
+
+      <details class="sub" open id="xiao-why">
+        <summary><h3>Why it suits the job</h3></summary>
+        <div class="body">
+          <ul>
+            <li><strong>Hardware time stamping is already solved on this chip.</strong> The V4 firmware uses the
+              ESP32-S3's MCPWM capture unit: the GPS pulse and the radio's DIO1 pin each latch an 80 MHz counter in
+              hardware (12.5 ns per tick), with no software delay. Capture inputs can be routed to almost any pin, so
+              the XIAO's layout is not a problem.</li>
+            <li><strong>Same radio chip</strong> as the V4 and the L1, so the radio settings, the two timestamps
+              (header and end), and calibration all carry over unchanged.</li>
+            <li><strong>Wi-Fi built in.</strong> Like the V4 firmware, it can publish straight to the broker. No
+              computer is needed at the site, just power and Wi-Fi.</li>
+            <li><strong>The processor's crystal does not matter.</strong> As on the other boards, the counter is
+              measured against the GPS pulse every second, so a slow or warm crystal is corrected automatically.</li>
+          </ul>
+        </div>
+      </details>
+
+      <details class="sub" open id="xiao-wiring">
+        <summary><h3>What to add, and how to wire it</h3></summary>
+        <div class="body">
+          <p>The XIAO kit has no GPS. Add a small module that brings out its <strong>PPS</strong> (timing pulse) pin at
+            3.3 V logic. Many L76K and ATGM336H boards do; check the pin is actually broken out, not just an LED.</p>
+          <div class="table"><table>
+            <tr><th>GPS module</th><th>XIAO pin</th><th>Notes</th></tr>
+            <tr><td>PPS</td><td><code>D0</code> (GPIO1)</td><td>Any free pin works; D0 avoids the boot strapping pins</td></tr>
+            <tr><td>TX (GPS data out)</td><td><code>D7</code> (GPIO44, RX)</td><td>NMEA sentences, 9600 baud</td></tr>
+            <tr><td>RX (GPS data in)</td><td><code>D6</code> (GPIO43, TX)</td><td>Optional: only for sending settings to the GPS</td></tr>
+            <tr><td>VCC / GND</td><td><code>3V3</code> / <code>GND</code></td><td>Check the module accepts 3.3 V</td></tr>
+          </table></div>
+          <p>The Wio-SX1262 board already uses these pins through its connector (from MeshCore's board definition), so
+            they stay as they are:</p>
+          <div class="table"><table>
+            <tr><th>Radio</th><th>GPIO</th></tr>
+            <tr><td>NSS / DIO1 / RESET / BUSY</td><td class="n">41 / 39 / 42 / 40</td></tr>
+            <tr><td>SCK / MISO / MOSI</td><td class="n">7 / 8 / 9 (also D8–D10)</td></tr>
+            <tr><td>RX enable</td><td class="n">38 (DIO2 drives the RF switch, TCXO at 1.8 V)</td></tr>
+          </table></div>
+          <p>Free for the GPS: D0–D5 and D6/D7 (the USB port is the chip's own, so the UART pins are spare).</p>
+        </div>
+      </details>
+
+      <details class="sub" open id="xiao-watch">
+        <summary><h3>Things to watch</h3></summary>
+        <div class="body">
+          <ul>
+            <li><strong>GPS sky view.</strong> Tiny patch antennas need a clear view of the sky. A weak lock means
+              missed pulses; the receiver reports <code>badpps</code> and lock state, and the console charts them.</li>
+            <li><strong>The 40 µs steps</strong> seen on the L1 (see the question below) come from the SX1262, so
+              they will appear here too. The bench test decides which timestamp to trust, and that answer applies to
+              all three boards.</li>
+            <li><strong>Power.</strong> Wi-Fi on the whole time plus GPS is roughly 100–150 mA, so plan for USB power
+              rather than a small battery.</li>
+            <li><strong>Mixing boards.</strong> Different boards can still differ by a fixed delay (different traces
+              and pin routing). That is just a per-receiver offset, which calibration handles.</li>
+          </ul>
+        </div>
+      </details>
+
+      <details class="sub" open id="xiao-next">
+        <summary><h3>Firmware: built, not yet tested</h3></summary>
+        <div class="body">
+          <p><strong>Update, 21 Dec:</strong> the XIAO build exists. It is the V4 program with the XIAO's pins, so the
+            timing code, Wi-Fi/MQTT, settings and output are identical. Download
+            <code>tdoa-receiver-0.1.0-xiao-s3-full.bin</code> from the <a href="/">main page</a> and write it at address
+            0x0 with any ESP32-S3 flasher (hold BOOT while plugging in if it won't connect). It compiles cleanly but has
+            not run on a board yet.</p>
+          <ol>
+            <li>Solder the GPS module: PPS to D0, TX to D7, 3V3 and GND.</li>
+            <li>Flash it, then over USB (115200 baud) set Wi-Fi and the broker: <code>set wifi.ssid …</code>,
+              <code>set mqtt.uri …</code>, then <code>reboot</code>. <code>status</code> shows lock, pulses and
+              <code>hw: XIAO ESP32-S3 + Wio-SX1262</code>.</li>
+            <li>Once it shows <code>locked</code> with <code>pulses</code> climbing, add it to the side-by-side bench
+              test with the L1. It becomes a third board in the comparison.</li>
+          </ol>
+        </div>
+      </details>
+    </div>
+  </details>
+
+  <details class="q" id="receiver-timing">
+    <summary>
+      <h2>What makes a node suitable, and how does it time a LoRa frame?</h2>
+      <span class="meta">21 Dec 2026 · receivers, GPS timing, calibration</span>
+    </summary>
+    <div class="body">
+      <p class="ask">What makes a node suitable for this? What is the PPS tolerance on the GNSS module? If the MCU is
+        tied to the PPS pin, how does the node determine the time of arrival of a LoRa frame, especially if there
+        could be ambiguity between frames of different byte sizes or different LoRa chipsets? Is it enough that the
+        delay is deterministic and repeatable, so we can calibrate against known emitters and cancel out acquisition
+        latency?</p>
+      <div class="banner"><strong>Short answer:</strong> yes. A receiver delay that is fixed and repeatable cancels
+    out, and calibrating against known transmitters removes whatever is left for each receiver. The first real data
+    shows one complication, described below, and one bench test settles it.</div>
+      <details class="sub" open id="timing-what-makes-a-node-suitable">
+        <summary><h3>1. What makes a node suitable</h3></summary>
+        <div class="body">
+    <ul>
+      <li><strong>A GPS (GNSS) module with a usable 1PPS output</strong>, wired to the processor. On the Wio Tracker
+        L1 this is one wire from test pad TP14 to pin P0.29. Tracking 10 or more satellites with a good view of the
+        sky matters more than the module brand.</li>
+      <li><strong>A processor that latches the time in hardware.</strong> The GPS pulse and the radio's interrupt
+        pin must land on timer capture inputs, so no software is involved. The nRF52840 does this with its PPI system.
+        A plain software interrupt adds tens of microseconds of random delay, which is kilometres of error.</li>
+      <li><strong>Access to the radio's DIO1 pin</strong>, the line the radio raises when it has received something.</li>
+      <li><strong>A fixed, known position</strong>, and the <strong>same radio settings</strong> as every other
+        receiver: frequency, bandwidth, spreading factor and coding rate.</li>
+      <li><strong>Receive-only firmware.</strong> Nothing ever transmits, so nothing disturbs the timing.</li>
+    </ul>
+        </div>
+      </details>
+      <details class="sub" open id="timing-how-accurate-the-gps-pulse-needs-to-be">
+        <summary><h3>2. How accurate the GPS pulse needs to be</h3></summary>
+        <div class="body">
+    <p>Consumer GNSS modules typically quote 1PPS accuracy in the tens of nanoseconds. Check the L76K's datasheet for its
+      exact figure. Either way, it is far below what matters here:</p>
+    <div class="table"><table>
+      <tr><th>Source</th><th>Size</th><th>Position error</th></tr>
+      <tr><td>GPS pulse (typical consumer module)</td><td class="n">tens of ns</td><td class="n">a few metres</td></tr>
+      <tr><td>L1 timer resolution (16 MHz)</td><td class="n">62.5 ns</td><td class="n">≈ 19 m</td></tr>
+      <tr><td>LoRa radio's own timing scatter</td><td class="n">microseconds</td><td class="n">hundreds of metres</td></tr>
+      <tr><td>Rule of thumb</td><td class="n">1 µs</td><td class="n">≈ 300 m</td></tr>
+    </table></div>
+    <p>The processor's crystal does not need to be accurate either. Every second the firmware counts how many timer
+      ticks fell between two GPS pulses and scales by that count. The L1's crystal runs <strong>10.4 ppm slow</strong>
+      (15,999,834 ticks per second instead of 16,000,000) and has not moved by a single tick in hours. The firmware
+      removes that error completely.</p>
+        </div>
+      </details>
+      <details class="sub" open id="timing-how-the-arrival-time-is-captured">
+        <summary><h3>3. How the arrival time is captured</h3></summary>
+        <div class="body">
+    <ol class="steps">
+      <li>A 16 MHz hardware timer runs freely.</li>
+      <li>The GPS pulse and the radio's DIO1 pin are wired through the chip's internal event system straight to the
+        timer's capture registers. The count is frozen the instant the pin rises: no interrupt, no software delay.</li>
+      <li>The SX1262 raises DIO1 twice per packet: when the <strong>header</strong> is decoded, and when the
+        <strong>whole packet</strong> has arrived ("end").</li>
+      <li>The firmware turns both into UTC: the second, plus the ticks since the last pulse divided by the ticks per
+        second. Both times are sent.</li>
+      <li>The server uses the end time by default. A setting switches it to the header time.</li>
+    </ol>
+        </div>
+      </details>
+      <details class="sub" open id="timing-frame-length-and-chipset-differences">
+        <summary><h3>4. Frame length and chipset differences</h3></summary>
+        <div class="body">
+    <h4>Different byte lengths</h4>
+    <p>The end time comes after the last symbol, so a longer frame finishes later in absolute terms. But every receiver
+      hears <em>the same frame</em>, with the same length, so that delay is identical everywhere and cancels when
+      receivers are compared. TDOA only ever uses the differences.</p>
+    <h4>Different chipsets (SX1262, SX1276, LR11xx)</h4>
+    <p>Each chipset has its own processing delay. As long as that delay is fixed for given radio settings, it is
+      simply part of that receiver's offset, which is what calibration measures.</p>
+    <h4>What calibration cannot remove</h4>
+    <ul>
+      <li><strong>Delay that changes with length differently on different chipsets.</strong> If chipset A takes longer
+        on long frames and chipset B does not, one offset per receiver is not enough. The fix is an offset of the form
+        "fixed amount + amount per symbol", calibrated with reference packets of several lengths. A side-by-side bench
+        test will show whether this is needed.</li>
+      <li><strong>Multipath and blocked line of sight.</strong> A reflected path arrives late, and how late depends on
+        where the transmitter is, so no receiver offset fixes it. The solver's outlier-tolerant scoring is there for
+        this.</li>
+    </ul>
+        </div>
+      </details>
+      <details class="sub" open id="timing-what-the-l1-s-real-data-shows">
+        <summary><h3>5. What the L1's real data shows</h3></summary>
+        <div class="body">
+    <p>The L1 has timed 2,785 packets with both edges. If the radio were fully deterministic, the gap between "header"
+      and "end" would be the frame's remaining airtime plus a constant. Instead:</p>
+    <ul>
+      <li>The gap falls on <strong>seven distinct levels about 40 µs apart</strong>, spanning 240 µs. Within one level
+        it repeats to about 50 ns, so the hardware latching itself is excellent.</li>
+      <li>Which level a packet lands on looks random. It does not follow signal strength, packet type or length.</li>
+    </ul>
+    <div class="table"><table>
+      <tr><th>Level (relative)</th><th>Packets</th></tr>
+      <tr><td>−120 µs</td><td class="n">521</td></tr>
+      <tr><td>−80 µs</td><td class="n">395</td></tr>
+      <tr><td>−40 µs</td><td class="n">468</td></tr>
+      <tr><td>0</td><td class="n">446</td></tr>
+      <tr><td>+40 µs</td><td class="n">358</td></tr>
+      <tr><td>+80 µs</td><td class="n">244</td></tr>
+      <tr><td>+120 µs</td><td class="n">360</td></tr>
+    </table></div>
+    <p class="muted small">Gap between the header and end edges, minus the expected airtime at SF7 / 62.5 kHz /
+      CR 4/5 (2.048 ms per symbol), grouped to the nearest 40 µs. Packet lengths 22–241 bytes.</p>
+    <p>40 µs is about 12 km, so this matters. One receiver alone cannot tell <em>which</em> edge jumps. The best guess
+      is the header edge, which would leave the end time (the default) clean. The reason: the earlier field work saw
+      microsecond-level end times, plus a lump of outliers around 30 µs that may be this same effect. That still
+      has to be proven.</p>
+        </div>
+      </details>
+      <details class="sub" open id="timing-the-test-that-settles-it">
+        <summary><h3>6. The test that settles it</h3></summary>
+        <div class="body">
+    <p>Two receivers side by side, hearing the same signal:</p>
+    <ul>
+      <li>If the <strong>end-time</strong> difference between them stays constant while the header times jump, the end
+        time is clean, and the header edge carries the 40 µs steps.</li>
+      <li>Running the same test with a <strong>different chipset</strong> beside the SX1262 shows whether the delay
+        scales with frame length differently, which decides whether calibration needs a per-symbol term.</li>
+    </ul>
+    <p>This is the multi-receiver bench test described on the <a href="/">main page</a>. <code>compare.py</code>
+      already reports each pair's offset and spread, and whether timing follows packet length.</p>
+        </div>
+      </details>
+      <details class="sub" open id="timing-summary">
+        <summary><h3>Summary</h3></summary>
+        <div class="body">
+    <p>A deterministic delay calibrates out. Two questions are still open: which edge carries the 40 µs steps, and
+      whether different chipsets scale differently with frame length. One bench test answers both.</p>
+    <p class="muted small">Notes from 21 Dec 2026, from the Wio Tracker L1 receiver running firmware 0.1.1.</p>
+        </div>
+      </details>
+    </div>
+  </details>
+</main>
+
+<footer>
+  <div class="wrap"><a href="/">← MeshCore TDOA</a> · Receivers listen only. Nothing in this firmware transmits on LoRa.</div>
+</footer>
+</body>
+</html>

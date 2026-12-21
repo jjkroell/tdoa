@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>MeshCore TDOA: finding nodes that don't report a location</title>
+<meta name="description" content="Receiver firmware and tools for locating MeshCore nodes by time difference of arrival.">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <p class="kicker">MeshCore · work in progress <a class="signin" href="/login">Console sign-in →</a><a class="signin" href="notes.html">Questions and notes</a></p>
+    <h1>Finding nodes that don't report a location</h1>
+    <p class="lede">Receivers at known spots time each packet against GPS. The tiny differences in arrival
+      time show where a packet came from, even when its sender never shares a position.</p>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="banner"><strong>Status, 20 Dec 2026:</strong> the Wio Tracker L1 version (0.1.1) has run on a real
+    board. It got a GPS lock, accepted the timing pulse every second, and stamped every packet it heard. The Heltec V4
+    version (0.1.0) and the new XIAO ESP32-S3 build have not run on a board yet. The bench test comparing receivers is next.</div>
+
+  <section>
+    <h2>The idea</h2>
+    <p>Many repeaters and room servers on the mesh never advertise a position, or advertise a wrong one. A radio
+      signal travels about <strong>300 metres every microsecond</strong>. If two receivers hear the same packet, the
+      difference between their arrival times shows how much closer the sender is to one than the other. That puts
+      it somewhere along a curve. A third receiver adds a second curve, and the sender is where the curves cross.
+      More receivers give a better fix and show which measurements are bad.</p>
+    <p>This is <em>time difference of arrival</em> (TDOA). The sender needs no changes: any stock MeshCore node that
+      transmits can be located. Only the receivers run special firmware, and they never transmit.</p>
+    <p>The hard part is the clock. To get within a few hundred metres, each receiver has to know when a packet
+      arrived to within about a microsecond. A GPS module provides a timing pulse at the start of every second,
+      accurate to tens of nanoseconds. The receiver measures each packet against that pulse.</p>
+  </section>
+
+  <section>
+    <h2>Where this started</h2>
+    <p>A mesh member built and tested a first version last year, and is happy for the work to continue. What
+      they found shaped this design:</p>
+    <ul>
+      <li>On the bench, averaging thousands of packets gave about <strong>50 ns</strong>, but single packets scattered by
+        about <strong>±10 µs</strong>. Most of that comes from the LoRa radio chip itself.</li>
+      <li>In the field, some repeaters came out about <strong>1 km</strong> off. One pair of receivers had a steady
+        2.5 µs offset.</li>
+      <li>The timing histogram had a <strong>second lump about 30 µs</strong> from the main one. Nobody yet knows why.
+        Possible causes include different nodes sharing a 1-byte ID, the radio chip's frequency error or temperature,
+        and reflections.</li>
+    </ul>
+    <p>So this version is built to find out:</p>
+    <ul>
+      <li><strong>Two times per packet</strong>: when the radio decodes the header, and when the packet ends. If the two
+        disagree in a pattern, that points at the radio rather than the signal path.</li>
+      <li><strong>Everything that might matter is logged</strong>: frequency error, signal strength, chip temperature,
+        and the whole packet. Each time can then be checked against them.</li>
+      <li><strong>Hardware time stamping.</strong> The GPS pulse and the radio's "packet" signal go into the same hardware
+        timer, so software delays can't creep in.</li>
+      <li>Senders are identified from the packet's path with <strong>2- or 3-byte IDs</strong>, not 1-byte ones,
+        so two nodes can't be mixed up.</li>
+      <li>Each receiver's own delays are <strong>calibrated on repeaters whose positions are known</strong>, and the
+        location solver is built to ignore outliers.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Hardware</h2>
+    <p>Each receiver is a LoRa board with GPS. Three kinds are supported, and they can be mixed:</p>
+    <div class="table"><table>
+      <tr><th></th><th>Heltec WiFi LoRa 32 V4 + L76K GPS module</th><th>Seeed Wio Tracker L1</th><th>Seeed XIAO ESP32-S3 + Wio-SX1262 kit</th></tr>
+      <tr><td>Buy</td><td>Standard V4 (863–928 MHz, <em>not</em> the V4-R8) and an L76K module that plugs into its
+        GNSS connector. They are usually sold separately.</td><td>Any model (Lite, standard, Pro, E-Ink): all have the GPS on board.</td><td>The kit (under $20) plus a small GPS module that brings out its PPS pin.</td></tr>
+      <tr><td>Modification</td><td>None</td><td>One wire (below)</td><td>Wire the GPS module: four wires (below)</td></tr>
+      <tr><td>Timer resolution</td><td>12.5 ns</td><td>62.5 ns (still far finer than the radio's scatter)</td><td>12.5 ns</td></tr>
+      <tr><td>Sends data by</td><td>Wi-Fi to MQTT, or USB</td><td>USB only. A small computer such as a Pi Zero 2 W
+        passes it on.</td><td>Wi-Fi to MQTT, or USB</td></tr>
+      <tr><td>Firmware file</td><td><code>tdoa-receiver-0.1.0-v4-full.bin</code></td><td><code>tdoa-receiver-0.1.1-l1.uf2</code></td><td><code>tdoa-receiver-0.1.0-xiao-s3-full.bin</code></td></tr>
+    </table></div>
+    <p>Each receiver needs a LoRa antenna and a clear view of the sky for GPS.</p>
+
+    <h3>XIAO ESP32-S3: adding the GPS</h3>
+    <p>Same program as the V4, with the XIAO's pins. Wire a GPS module's <strong>PPS</strong> to <strong>D0</strong>,
+      its <strong>TX</strong> to <strong>D7</strong>, and power it from <strong>3V3</strong> and <strong>GND</strong>
+      (its RX to D6 is optional). Use a module that takes 3.3 V and brings PPS out as a real pin. Details in the
+      README and on the <a href="notes.html#xiao-s3">questions page</a>.</p>
+
+    <h3>L1: the one-wire modification</h3>
+    <p>The L1's GPS chip (L76KB) produces the timing pulse, but on the board it only reaches test pad
+      <strong>TP14</strong>. Solder a short, thin wire from TP14 to the <strong>P0.29</strong> pin of the 8-pin
+      "User Interface" header <strong>J6</strong>. P0.02 on the same header also works; type <code>set pps.pin 2</code>
+      if you use it. On the first board, check both points with a meter against the schematic before soldering.
+      Without the wire, the board still receives packets but won't report them, because it has no time to stamp them with.</p>
+  </section>
+
+  <section>
+    <h2>Downloads</h2>
+    <div class="table"><table>
+      <tr><th>File</th><th>What it is</th><th>Size</th></tr>
+      <tr><td><a href="files/tdoa-receiver-0.1.0-v4-full.bin" download>tdoa-receiver-0.1.0-v4-full.bin</a><div class="hash">SHA-256 44bb3ccc3dac50ec3992f482c14d82a335f58625287043e50dd4291da0a1a10f</div></td><td>Heltec V4 firmware, complete image: write at address 0x0</td><td class="n">1.01 MB</td></tr>
+      <tr><td><a href="files/tdoa-receiver-0.1.0-xiao-s3-full.bin" download>tdoa-receiver-0.1.0-xiao-s3-full.bin</a><div class="hash">SHA-256 44f9cb2441175fcd73eabea60946f9dd3c942fa88e6887ad6dc3e7bf9a99983b</div></td><td>XIAO ESP32-S3 + Wio-SX1262 firmware (add a GPS module), complete image: write at address 0x0</td><td class="n">1.01 MB</td></tr>
+      <tr><td><a href="files/tdoa-receiver-0.1.1-l1.uf2" download>tdoa-receiver-0.1.1-l1.uf2</a><div class="hash">SHA-256 5055b69fbf9759c29ff12181edaff35e3c9a9e33a2cf12ea568912dc5df8c1cf</div></td><td>Wio Tracker L1 firmware (any model): copy onto the board&#x27;s USB drive</td><td class="n">244.0 KB</td></tr>
+      <tr><td><a href="files/forward.py" download>forward.py</a><div class="hash">SHA-256 b5659de0abacf1141a396773d665f2b23cef6539152e33b3411673db5cf2e13b</div></td><td>Site computer: passes a receiver&#x27;s USB output to MQTT, with a local log</td><td class="n">5.2 KB</td></tr>
+      <tr><td><a href="files/collect.py" download>collect.py</a><div class="hash">SHA-256 7190792663af79ae0e339d1d44601e7b86ef148b06a09d6b3048759ec1741bfa</div></td><td>Bench test: records several receivers over USB into one file</td><td class="n">1.4 KB</td></tr>
+      <tr><td><a href="files/compare.py" download>compare.py</a><div class="hash">SHA-256 eb1fcb8fe8def39ba21b5ebddac16d75ae5d315a7ff4f154c08cf8e2d19671a4</div></td><td>Bench test: compares the receivers&#x27; times and looks for causes</td><td class="n">3.0 KB</td></tr>
+      <tr><td><a href="files/tdoa-receiver-0.1.1-source.zip" download>tdoa-receiver-0.1.1-source.zip</a><div class="hash">SHA-256 16cfd1ffa1e17e42c92d068576dc860cb17ef38a1070e2df370b01fd0a9b1c7f</div></td><td>Everything: firmware source for all three boards, tools, tests</td><td class="n">40.0 KB</td></tr>
+      <tr><td><a href="files/README.md" download>README.md</a><div class="hash">SHA-256 ca81ab51037bf615885eff37522499c71846ee1d3103ef8d8079c1a9fd69ea72</div></td><td>The project README (setup, output fields, tests)</td><td class="n">6.1 KB</td></tr>
+    </table></div>
+    <p class="small muted">The source zip has both firmware versions, the tools, the PC tests and a README. It builds
+      with PlatformIO: <code>pio run -e heltec_v4</code> or <code>pio run -e wio_l1</code>.</p>
+  </section>
+
+  <section>
+    <h2>Flashing and setup</h2>
+    <h3>Heltec V4</h3>
+    <ol class="steps">
+      <li>Attach the LoRa antenna and the GPS module first.</li>
+      <li>Write <code>tdoa-receiver-0.1.0-v4-full.bin</code> at address <code>0x0</code> with any ESP32-S3 flasher,
+        for example the web flasher at <a href="https://espressif.github.io/esptool-js/">espressif.github.io/esptool-js</a>.
+        This replaces MeshCore and erases saved settings.</li>
+      <li>Open a serial terminal at 115200 baud and type <code>set id rx1</code> (any short name), then <code>reboot</code>.</li>
+      <li>Optional: <code>set wifi.ssid …</code>, <code>set wifi.pass …</code>, <code>set mqtt.uri mqtts://host:8883</code>,
+        <code>set mqtt.user …</code>, <code>set mqtt.pass …</code>, then <code>reboot</code>. USB alone is enough for the bench test.</li>
+    </ol>
+    <h3>Wio Tracker L1</h3>
+    <ol class="steps">
+      <li>Make the one-wire modification, then attach both antennas.</li>
+      <li>Double-tap the reset button. A USB drive appears; copy <code>tdoa-receiver-0.1.1-l1.uf2</code> onto it.
+        To go back, copy a MeshCore <code>.uf2</code> the same way.</li>
+      <li>In a serial terminal type <code>set id rx2</code>, then <code>reboot</code>.</li>
+      <li>At a site, run <code>forward.py</code> on the computer the board is plugged into:
+        <pre><code>pip install pyserial paho-mqtt
+TDOA_MQTT_PASS=… python3 forward.py --port /dev/ttyACM0 \
+    --broker mqtts://host:8883 --user rx2 --log rx2.jsonl</code></pre></li>
+    </ol>
+    <h3>Both</h3>
+    <p>Type <code>status</code> to check health, and <code>show</code> to list the settings (passwords are hidden).
+      The radio defaults to the mesh's settings (909.0 MHz, 62.5 kHz, SF7, CR5). Once the GPS has a fix,
+      <code>pulses</code> counts up once a second and <code>locked</code> turns true. A brand-new GPS knows nothing
+      about the satellites yet, so give it a clear view of the sky for its first fix. On the V4 the LED blinks once a
+      second; on the L1 it is the user LED. Packets are only reported while time is locked.</p>
+  </section>
+
+  <section>
+    <h2>What a receiver reports</h2>
+    <p>On the first L1 test, the time from a packet's header to its end matched the calculated LoRa airtime for every
+      packet, and packets of the same length agreed with each other to about 1 µs.</p>
+    <p>One line of JSON per packet, on USB and, if set up, on MQTT topic <code>tdoa/&lt;id&gt;/packets</code>:</p>
+    <div class="table"><table>
+      <tr><th>Field</th><th>Meaning</th></tr>
+      <tr><td><code>sec</code>, <code>ns</code></td><td>UTC time the packet ended</td></tr>
+      <tr><td><code>hsec</code>, <code>hns</code></td><td>UTC time its header was decoded (missing if not caught)</td></tr>
+      <tr><td><code>per</code></td><td>Timer ticks in that GPS second: shows the board's own clock error. 80,000,000 (V4) or 16,000,000 (L1) is perfect.</td></tr>
+      <tr><td><code>fe</code></td><td>Frequency error measured by the radio, Hz</td></tr>
+      <tr><td><code>snr</code>, <code>rssi</code>, <code>tc</code></td><td>Signal, and the processor's temperature in °C</td></tr>
+      <tr><td><code>raw</code></td><td>The packet bytes, in hex</td></tr>
+    </table></div>
+    <p>A status line every 30 seconds goes to <code>tdoa/&lt;id&gt;/status</code>. It <strong>includes the receiver's
+      own GPS position</strong>, so that topic needs to stay private. Location results will also be visible to
+      admins only.</p>
+  </section>
+
+  <section>
+    <h2>First test: on the bench</h2>
+    <p>Before any field sites, put two or three receivers side by side. They hear every packet at the same moment, so
+      any time difference between them comes from the equipment, not the signal path.</p>
+    <ol class="steps">
+      <li>Set them by a window, each with its own antennas, and wait until each one shows <code>locked</code>.</li>
+      <li>Record them all for several hours: <code>python3 collect.py bench.jsonl /dev/ttyACM0 /dev/ttyACM1 /dev/ttyACM2</code></li>
+      <li>Gently warm one receiver for 15 minutes, then let it cool.</li>
+      <li>Run <code>python3 compare.py bench.jsonl</code>. It reports each pair's offset and spread, a histogram, and
+        whether the timing follows frequency error, temperature or packet length.</li>
+    </ol>
+    <p><strong>Update, 21 Dec:</strong> the L1's own data already shows the header-to-end gap jumping in 40 µs steps.
+      See <a href="notes.html#receiver-timing">Questions and notes</a> for what that means and how this test settles it.</p>
+    <p>If the 30 µs second lump shows up here, the radios cause it. If timing follows frequency error at about
+      33 ns per Hz, that can be measured and corrected. Mixing a V4 and an L1 also measures the difference between the two boards.</p>
+  </section>
+
+  <section>
+    <h2>What comes next</h2>
+    <ol>
+      <li>Bench test on real boards. Fix whatever it shows.</li>
+      <li>Private broker logins for receivers, each limited to its own topic.</li>
+      <li>First field cluster: receivers at existing repeater sites with good geometry around known repeaters, plus a
+        few new sites.</li>
+      <li>Calibrate the receivers on known repeaters, then the location solver.</li>
+      <li>An admin-only map of the results.</li>
+    </ol>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">Receivers listen only. Nothing in this firmware transmits on LoRa. · Built on RadioLib and the
+    Arduino cores for ESP32 and nRF52. The board definitions come from MeshCore.</div>
+</footer>
+</body>
+</html>
