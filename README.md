@@ -12,3 +12,10 @@ Project page: https://tdoa.ve7kod.ca
 
 The console holds position data about other people's nodes and is for signed-in admins only;
 no data, database or configuration is kept in this repository.
+
+## Licence
+MIT, see [LICENSE](LICENSE). Bundled third-party files keep their own licences: Leaflet
+(`console/internal/web/app/vendor/leaflet/`, BSD-2-Clause, its LICENSE is alongside), the QR code generator by
+Kazuhiko Arase (`qrcode.js`, MIT), Microsoft's `uf2conv` (`firmware/tools/uf2conv/`, MIT), and the board and
+variant files under `firmware/boards/` and `firmware/variants/`, adapted from the board makers' and MeshCore's
+definitions.
