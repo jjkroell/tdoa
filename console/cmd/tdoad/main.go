@@ -330,6 +330,11 @@ func referenceCmd(args []string) {
 		if err != nil {
 			log.Fatal(err)
 		}
+		// Packets already timed under a 2-3 byte prefix of this key join it now.
+		if m := st.MergePrefixNodes(k, false); m > 0 {
+			fmt.Printf("merged %d prefix-only node(s) into it\n", m)
+			created = false
+		}
 		st.InvalidateSim(false)
 		st.Audit("(shell)", "", "node.reference", fmt.Sprintf("pk:%s on=true %.6f,%.6f", k, lat, lon))
 		if created {

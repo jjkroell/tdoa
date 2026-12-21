@@ -55,7 +55,7 @@ Build: `cd ~/tdoa-web && GOFLAGS=-mod=mod GOPROXY=off ~/.local/go/bin/go build -
 * `./tdoad user reset NAME` — new one-time password and clears the authenticator.
 * `./tdoad reference add PUBKEY LAT LON [NAME] [NOTE]` / `list` / `remove PUBKEY` — mark a
   live node as a reference by full public key, even before any receiver has heard it
-  (audited as `(shell)`).
+  (audited as `(shell)`). Packets already timed under a 2–3 byte prefix of the key are folded in.
 * Admins can also add people, reset passwords/2FA, unlock, disable, promote/demote in Admin.
 
 ## Security, in one screen
