@@ -8,6 +8,8 @@ several GPS-disciplined receivers.
 | [`firmware/`](firmware/) | Receiver firmware (Heltec V4, Wio Tracker L1, XIAO ESP32-S3 + Wio-SX1262), the USB/serial forwarder and comparison tools |
 | [`console/`](console/) | `tdoad`: the collector, solver and private console, plus the public project page (`console/site/`) |
 
+Working on this repo (people or coding agents): read [AGENTS.md](AGENTS.md) first.
+
 Project page: https://tdoa.ve7kod.ca
 
 The console holds position data about other people's nodes and is for signed-in admins only;
