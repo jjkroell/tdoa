@@ -87,6 +87,10 @@ Same topics as the V4. `--log` keeps a local copy of everything so nothing is lo
     set mqtt.uri mqtts://host:8883 also mqtt://, ws://, wss://
     set mqtt.user ... / set mqtt.pass ...
     reboot
+The broker address, username and password come from the console: an admin adds the receiver
+(Receivers → Add receiver…) and gets its login, shown once, with these exact commands filled in.
+The username is the receiver's id, so `set id` must match it. Status messages are never retained
+on the broker (they carry the GPS position).
 `show` lists settings (passwords hidden), `status` prints health. Radio defaults: 909.0 MHz, BW 62.5, SF7, CR5.
 The LED blinks once a second when GPS time is locked; packets are only reported while it is.
 

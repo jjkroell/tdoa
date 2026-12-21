@@ -20,7 +20,7 @@
 // ESP-IDF's built-in root certificates. Arduino ships a header of the same name that hides this one.
 extern "C" esp_err_t esp_crt_bundle_attach(void *conf);
 
-#define FW_VERSION "0.1.0"
+#define FW_VERSION "0.1.2"
 
 #if !defined(BOARD_XIAO_S3) && !defined(BOARD_STATION_G2)
 #define BOARD_HELTEC_V4 1
@@ -374,7 +374,7 @@ void loop() {
   }
   if (millis() - lastStatus > 30000) {
     lastStatus = millis(); String s = statusJson(); Serial.println(s);
-    if (mqttUp) esp_mqtt_client_publish(mqtt, statusTopic.c_str(), s.c_str(), 0, 0, 1);
+    if (mqttUp) esp_mqtt_client_publish(mqtt, statusTopic.c_str(), s.c_str(), 0, 0, 0);   // never retained: it carries the GPS position
   }
   while (Serial.available()) { char c = Serial.read(); if (c == '\n' || c == '\r') { command(line); line = ""; } else if (line.length() < 300) line += c; }
   delay(5);

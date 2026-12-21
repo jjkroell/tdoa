@@ -2,7 +2,9 @@ package web
 
 import (
 	"context"
+	"crypto/rand"
 	"database/sql"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -15,6 +17,7 @@ import (
 	"time"
 
 	"tdoaweb/internal/auth"
+	"tdoaweb/internal/broker"
 	"tdoaweb/internal/engine"
 	"tdoaweb/internal/ingest"
 	"tdoaweb/internal/meshcore"
@@ -161,6 +164,116 @@ func (s *Server) handleReceiverEdit(w http.ResponseWriter, r *http.Request) {
 	s.audit(r, "receiver.edit", id+" "+string(b))
 	s.eng.InvalidateAll()
 	writeJSON(w, map[string]bool{"ok": true})
+}
+
+// ---------- receiver broker logins ----------
+//
+// Receivers publish to the console's own broker with a login issued here. A
+// receiver with no login cannot connect, so adding one is what lets it in.
+// The password is shown once, in the reply, and only its SHA-256 is kept.
+
+func (s *Server) issueLogin(id string) (string, error) {
+	pw := auth.RandomPassword() + auth.RandomPassword() // ~2x the entropy of a user's first password
+	ok, err := s.st.SetReceiverLogin(id, broker.Hash(pw))
+	if err != nil {
+		return "", err
+	}
+	if !ok {
+		return "", sql.ErrNoRows
+	}
+	return pw, nil
+}
+
+func (s *Server) loginReply(w http.ResponseWriter, id, pw string) {
+	w.Header().Set("Cache-Control", "no-store")
+	writeJSON(w, map[string]any{"id": id, "password": pw, "brokerUrl": s.cfg.BrokerURL, "prefix": "tdoa"})
+}
+
+func (s *Server) handleReceiverCreate(w http.ResponseWriter, r *http.Request) {
+	if s.cfg.BrokerURL == "" {
+		jsonErr(w, http.StatusConflict, "the console's broker is not set up")
+		return
+	}
+	var b struct {
+		ID   string `json:"id"`
+		Name string `json:"name"`
+	}
+	if err := readJSON(r, &b); err != nil {
+		jsonErr(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	b.ID, b.Name = strings.TrimSpace(b.ID), strings.TrimSpace(b.Name)
+	if b.ID == "" {
+		b.ID = "rx-" + strings.ToUpper(hex.EncodeToString(randBytes(3)))
+	}
+	if !broker.IDRe.MatchString(b.ID) || strings.HasPrefix(b.ID, "sim-") {
+		jsonErr(w, http.StatusBadRequest, "id: 1-32 letters, digits, . _ -; not sim-")
+		return
+	}
+	if len(b.Name) > 48 {
+		jsonErr(w, http.StatusBadRequest, "name too long")
+		return
+	}
+	if _, err := s.st.Receiver(b.ID); err == nil {
+		jsonErr(w, http.StatusConflict, "that receiver already exists; issue it a new login instead")
+		return
+	}
+	if err := s.st.CreateReceiver(b.ID, b.Name); err != nil {
+		serverErr(w, err)
+		return
+	}
+	pw, err := s.issueLogin(b.ID)
+	if err != nil {
+		serverErr(w, err)
+		return
+	}
+	s.audit(r, "receiver.create", b.ID)
+	s.loginReply(w, b.ID, pw)
+}
+
+func (s *Server) handleReceiverLogin(w http.ResponseWriter, r *http.Request) {
+	if s.cfg.BrokerURL == "" {
+		jsonErr(w, http.StatusConflict, "the console's broker is not set up")
+		return
+	}
+	id := r.PathValue("id")
+	if !broker.IDRe.MatchString(id) || strings.HasPrefix(id, "sim-") {
+		jsonErr(w, http.StatusBadRequest, "not a live receiver id")
+		return
+	}
+	pw, err := s.issueLogin(id)
+	if errors.Is(err, sql.ErrNoRows) {
+		jsonErr(w, http.StatusNotFound, "no such live receiver")
+		return
+	} else if err != nil {
+		serverErr(w, err)
+		return
+	}
+	s.audit(r, "receiver.login", id+" new password")
+	s.loginReply(w, id, pw)
+}
+
+func (s *Server) handleReceiverRevoke(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	ok, err := s.st.SetReceiverLogin(id, nil)
+	if err != nil {
+		serverErr(w, err)
+		return
+	}
+	if !ok {
+		jsonErr(w, http.StatusNotFound, "no such live receiver")
+		return
+	}
+	s.audit(r, "receiver.login", id+" revoked")
+	writeJSON(w, map[string]bool{"ok": true})
+}
+
+func randBytes(n int) []byte {
+	b := make([]byte, n)
+	if _, err := rand.Read(b); err != nil {
+		panic(err)
+	}
+	return b
 }
 
 // ---------- nodes ----------

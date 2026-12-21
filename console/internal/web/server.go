@@ -52,7 +52,8 @@ type Config struct {
 	TrustProxy    bool     // take CF-Connecting-IP from loopback peers (the tunnel daemon)
 	AllowOrigins  []string // extra origins allowed to POST (besides the request's own host)
 	Version       string
-	InsecureLocal bool // dev only: plain-HTTP cookie without __Host-
+	InsecureLocal bool   // dev only: plain-HTTP cookie without __Host-
+	BrokerURL     string // the console's own broker as receivers reach it; "" = logins not offered
 }
 
 type Server struct {
@@ -108,6 +109,9 @@ func (s *Server) routes() {
 	m.HandleFunc("GET /api/receivers/{id}", s.full(v, s.handleReceiver))
 	m.HandleFunc("GET /api/receivers/{id}/history", s.full(v, s.handleReceiverHistory))
 	m.HandleFunc("PATCH /api/receivers/{id}", s.full(a, s.handleReceiverEdit))
+	m.HandleFunc("POST /api/receivers", s.full(a, s.handleReceiverCreate))
+	m.HandleFunc("POST /api/receivers/{id}/login", s.full(a, s.handleReceiverLogin))
+	m.HandleFunc("DELETE /api/receivers/{id}/login", s.full(a, s.handleReceiverRevoke))
 	m.HandleFunc("GET /api/nodes", s.full(v, s.handleNodes))
 	m.HandleFunc("GET /api/nodes/{key}", s.full(v, s.handleNode))
 	m.HandleFunc("POST /api/nodes/{key}/reference", s.full(a, s.handleReference))
