@@ -14,7 +14,7 @@ The console holds position data about other people's nodes and is for signed-in 
 no data, database or configuration is kept in this repository.
 
 ## Licence
-Copyright (C) 2026 VE7KOD. Licensed under the GNU Affero General Public License v3.0 (`AGPL-3.0-only`), see
+Copyright (C) 2026 the MeshCore TDOA contributors. Licensed under the GNU Affero General Public License v3.0 (`AGPL-3.0-only`), see
 [LICENSE](LICENSE). Anyone may use, change and share this, but if they share a changed version, or run one as a
 network service (like the console), they must make their source available under the same licence. Bundled third-party files keep their own licences: Leaflet
 (`console/internal/web/app/vendor/leaflet/`, BSD-2-Clause, its LICENSE is alongside), the QR code generator by
