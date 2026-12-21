@@ -26,6 +26,7 @@ import (
 	"time"
 
 	"tdoaweb/internal/auth"
+	"tdoaweb/internal/broker"
 	"tdoaweb/internal/engine"
 	"tdoaweb/internal/ingest"
 	"tdoaweb/internal/sim"
@@ -45,6 +46,15 @@ type config struct {
 	AllowOrigins  []string          `json:"allowOrigins"`
 	InsecureLocal bool              `json:"insecureLocal"`
 	MQTT          ingest.MQTTConfig `json:"mqtt"`
+	Broker        brokerConfig      `json:"broker"`
+}
+
+// brokerConfig turns on the login check for the console's own broker.
+type brokerConfig struct {
+	// AuthListen is where the broker plugin asks (loopback only); "" = off.
+	AuthListen string `json:"authListen"`
+	// PublicURL is what receivers connect to, shown to admins with each login.
+	PublicURL string `json:"publicUrl"`
 }
 
 func home(p string) string {
@@ -127,6 +137,8 @@ func main() {
 		fmt.Println("simulator", os.Args[2], "from the next restart")
 	case "reference":
 		referenceCmd(os.Args[2:])
+	case "receiver":
+		receiverCmd(os.Args[2:])
 	case "version":
 		fmt.Println(version)
 	default:
@@ -135,7 +147,7 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: tdoad serve [-config FILE] | tdoad user add NAME [admin|viewer] | tdoad user reset NAME | tdoad user list | tdoad reference list | tdoad reference add PUBKEY LAT LON [NAME] [NOTE] | tdoad reference remove PUBKEY")
+	fmt.Fprintln(os.Stderr, "usage: tdoad serve [-config FILE] | tdoad user add NAME [admin|viewer] | tdoad user reset NAME | tdoad user list | tdoad reference list | tdoad reference add PUBKEY LAT LON [NAME] [NOTE] | tdoad reference remove PUBKEY | tdoad receiver list | tdoad receiver add ID [NAME] | tdoad receiver login ID | tdoad receiver revoke ID")
 	os.Exit(2)
 }
 
@@ -192,8 +204,30 @@ func serve(cfgPath string) {
 	}
 	defer closeMQTT()
 
+	brokerURL := ""
+	if cfg.Broker.AuthListen != "" {
+		host, _, err := net.SplitHostPort(cfg.Broker.AuthListen)
+		if ip := net.ParseIP(host); err != nil || ip == nil || !ip.IsLoopback() {
+			log.Fatalf("broker.authListen must be a loopback address and port, not %q", cfg.Broker.AuthListen)
+		}
+		if cfg.MQTT.Username == "" || cfg.MQTT.PassFile == "" {
+			log.Fatal("broker.authListen needs mqtt.username and mqtt.passFile: they are the collector's login")
+		}
+		ba := &broker.Auth{St: st, Prefix: cmpOr(cfg.MQTT.Prefix, "tdoa"), CollectorUser: cfg.MQTT.Username,
+			CollectorPass: func() string { b, _ := os.ReadFile(cfg.MQTT.PassFile); return strings.TrimSpace(string(b)) }}
+		ln, err := net.Listen("tcp", cfg.Broker.AuthListen)
+		if err != nil {
+			log.Fatalf("listen %s: %v", cfg.Broker.AuthListen, err)
+		}
+		bs := &http.Server{Handler: ba.Handler(), ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second, MaxHeaderBytes: 8 << 10}
+		go bs.Serve(ln)
+		defer bs.Close()
+		brokerURL = cfg.Broker.PublicURL
+		log.Printf("broker login checks on %s (receivers connect to %s)", cfg.Broker.AuthListen, brokerURL)
+	}
+
 	srv := web.New(web.Config{SiteDir: cfg.SiteDir, TileCache: cfg.TileCache, TrustProxy: cfg.TrustProxy,
-		AllowOrigins: cfg.AllowOrigins, Version: version, InsecureLocal: cfg.InsecureLocal}, st, seal, eng, in, sm, ms, hub)
+		AllowOrigins: cfg.AllowOrigins, Version: version, InsecureLocal: cfg.InsecureLocal, BrokerURL: brokerURL}, st, seal, eng, in, sm, ms, hub)
 	go srv.Housekeep(ctx)
 	sm.Resume()
 
@@ -216,6 +250,13 @@ func serve(cfgPath string) {
 	sh, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	hs.Shutdown(sh)
+}
+
+func cmpOr(a, b string) string {
+	if a != "" {
+		return a
+	}
+	return b
 }
 
 // ---------- user management (local shell only) ----------
@@ -356,6 +397,89 @@ func referenceCmd(args []string) {
 	default:
 		usage()
 	}
+}
+
+// ---------- receiver broker logins (local shell only) ----------
+
+func receiverCmd(args []string) {
+	if len(args) < 1 {
+		usage()
+	}
+	cfg, err := loadConfig(defaultConfigPath())
+	if err != nil {
+		log.Fatal(err)
+	}
+	st, _ := openAll(cfg)
+	defer st.Close()
+	id := ""
+	if len(args) > 1 {
+		id = args[1]
+		if !broker.IDRe.MatchString(id) || strings.HasPrefix(id, "sim-") {
+			log.Fatal("ID: 1-32 letters, digits, . _ -; not sim-")
+		}
+	}
+	issue := func() {
+		pw := auth.RandomPassword() + auth.RandomPassword()
+		if ok, err := st.SetReceiverLogin(id, broker.Hash(pw)); err != nil || !ok {
+			log.Fatalf("no such live receiver %s (%v)", id, err)
+		}
+		p := filepath.Join(filepath.Dir(cfg.KeyFile), "receiver-login-"+id+".pass")
+		os.Remove(p)
+		f, err := os.OpenFile(p, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
+		if err != nil {
+			log.Fatal(err)
+		}
+		fmt.Fprintln(f, pw)
+		f.Close()
+		st.Audit("(shell)", "", "receiver.login", id+" new password")
+		fmt.Printf("Broker password for %s written to %s (mode 600). Copy it to the receiver, then delete the file.\n", id, p)
+	}
+	switch args[0] {
+	case "list":
+		rxs, _ := st.Receivers()
+		for _, r := range rxs {
+			if r.Sim {
+				continue
+			}
+			fmt.Printf("%-16s login=%-5v issued=%s lastAuth=%s\n", r.ID, r.Login, ts(r.LoginAt), ts(r.AuthAt))
+		}
+	case "add":
+		if id == "" {
+			usage()
+		}
+		name := ""
+		if len(args) > 2 {
+			name = args[2]
+		}
+		if err := st.CreateReceiver(id, name); err != nil {
+			log.Fatalf("add: %v", err)
+		}
+		st.Audit("(shell)", "", "receiver.create", id)
+		issue()
+	case "login":
+		if id == "" {
+			usage()
+		}
+		issue()
+	case "revoke":
+		if id == "" {
+			usage()
+		}
+		if ok, err := st.SetReceiverLogin(id, nil); err != nil || !ok {
+			log.Fatalf("no such live receiver %s (%v)", id, err)
+		}
+		st.Audit("(shell)", "", "receiver.login", id+" revoked")
+		fmt.Println("revoked")
+	default:
+		usage()
+	}
+}
+
+func ts(t int64) string {
+	if t == 0 {
+		return "never"
+	}
+	return time.Unix(t, 0).Format("2006-01-02 15:04")
 }
 
 // writeOneTime puts a one-time password in a private file rather than on

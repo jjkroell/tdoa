@@ -257,3 +257,9 @@ svg.hist-chart .hover-dot { fill: var(--cyan); stroke: var(--panel); stroke-widt
 .hist-data table { font-size: 12px; margin-top: 6px; }
 .hist-more { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 8px; }
 .hist-more .hist-title { display: none; }
+
+/* receiver login credentials */
+pre.creds { background: var(--bg2, rgba(127,127,127,.12)); padding: 8px 10px; border-radius: 6px; font-family: var(--mono); font-size: 12px; white-space: pre-wrap; word-break: break-all; margin: 4px 0; user-select: all; }
+.kv dd.secret { word-break: break-all; user-select: all; }
+.warn-text { color: var(--amber, #c98a00); }
+.btn.danger { border-color: var(--red); color: var(--red); }

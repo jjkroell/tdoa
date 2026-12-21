@@ -66,19 +66,19 @@ several GPS-timed receivers.
 Where the project is going, so changes pull the same way. Update this list in the PR that moves an
 item. Order is rough priority.
 
-1. **Receivers publish through Ridgeline's broker** (mqtt2.ve7kod.ca, `wss://`), not the stand-in
-   broker on the console's machine. Ridgeline gets a *publisher* account type: write-only, its own
-   `tdoa/<id>/…` topic only, no reading of mesh traffic. The console gets a read-only
-   `tdoa-collector` login limited to `tdoa/#`. TDOA data only passes through: Ridgeline does not
-   store it. *Status: the Ridgeline change is written (branch `feat/mqtt-publishers`), not shipped;
-   shipping is a Ridgeline production deploy, the maintainer's call.*
-2. **New receivers need admin approval.** A receiver seen for the first time arrives disabled and
-   is left out of every solve and calibration until an admin approves it in the console. One bad or
-   misconfigured receiver can drag every position off, so this must be in place before item 3.
-   *Status: not built (today new receivers are enabled straight away).*
-3. **Self-service receiver logins.** A signed-in Ridgeline user can add a TDOA receiver from their
-   account page and gets a receiver id and password, shown once; they can reset or remove it.
-   Logins are publisher accounts as in item 1. *Status: not built.*
+1. **The console runs its own broker** (Mosquitto + mosquitto-go-auth in `console/deploy/broker/`,
+   reached by receivers as `wss://` through the Cloudflare tunnel). Every login and topic is checked
+   by tdoad on a loopback-only port (`internal/broker`). Only receivers an admin added in the console
+   can connect; each may publish only `tdoa/<id>/packets` and `tdoa/<id>/status`, never read; the
+   console's collector only reads. Revoking a login stops publishing within 30 s. *Status: built and
+   tested end to end on a scratch instance; going live once the public hostname exists. Until then
+   receivers use Ridgeline's broker (publisher accounts, Ridgeline v0.30.0), which stays as a fallback.*
+2. **Admin approval for new receivers.** With item 1 a receiver the console doesn't know cannot
+   connect at all, so adding it in the console *is* the approval. Still to do: a "pending" state for
+   receivers people add themselves (item 3), kept out of solves until an admin approves them.
+3. **Self-service receiver logins, in the console.** A signed-in owner adds their receiver and gets
+   its login (shown once), as admins can now; it waits as pending until an admin approves it. Needs
+   an owner account type in the console. *Status: admin-only version built (item 1).*
 4. **Friendlier firmware setup.** Today the Wi-Fi boards (V4, XIAO, Station G2) are set over USB
    with `set wifi.ssid …`, `set mqtt.uri …`, `set mqtt.user …`, `set mqtt.pass …`. Add a setup mode:
    the receiver starts its own Wi-Fi hotspot with a small form for Wi-Fi and broker details.

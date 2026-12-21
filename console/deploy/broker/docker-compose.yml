@@ -1,0 +1,24 @@
+# The TDOA console's own broker. Start: docker compose up -d --build
+# Host networking so the plugin can reach tdoad on 127.0.0.1:18151; mosquitto.conf
+# binds every listener to 127.0.0.1, so nothing is exposed beyond this machine.
+services:
+  broker:
+    build:
+      context: .
+      network: host   # this machine's Docker bridge has no outbound access
+    image: tdoa-broker:latest
+    container_name: tdoa-broker
+    network_mode: host
+    restart: unless-stopped
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    user: mosquitto
+    volumes:
+      - ./mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - tdoa-broker-data:/mosquitto/data
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "5" }
+volumes:
+  tdoa-broker-data:

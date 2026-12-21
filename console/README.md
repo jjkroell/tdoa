@@ -36,7 +36,7 @@ One Go binary, `tdoad`, does everything:
 |---|---|
 | `tdoa-web` | `tdoad serve`, 127.0.0.1:8150 + [::1]:8150, sandboxed (ProtectSystem=strict, …) |
 | `tdoa-forward-l1` | `forward.py`: the USB Wio Tracker L1 → local broker as `rx-C68C95` |
-| docker `tdoa-mosquitto` | local stand-in broker, **127.0.0.1:18839 only**, logins required, ACL file |
+| docker `tdoa-broker` | the console's broker (`deploy/broker/`), loopback only, logins checked by tdoad |
 
 Private files (all 0600 in 0700 dirs):
 
@@ -77,10 +77,28 @@ Build: `cd ~/tdoa-web && GOFLAGS=-mod=mod GOPROXY=off ~/.local/go/bin/go build -
   `sim-` ids are reserved. The broker ACL lets each receiver write only its own topic.
 * No bulk-export endpoint exists.
 
-## Moving the broker to the VM (when ready)
+## The broker (the console's own)
+`deploy/broker/` is Mosquitto with the mosquitto-go-auth plugin, the same build as Ridgeline's
+observer broker, run with `docker compose up -d --build` there (container `tdoa-broker`, host
+networking, every listener on 127.0.0.1):
 
-Ridgeline branch `feat/mqtt-publishers` (uncommitted) adds write-only *publisher* accounts.
-Once deployed, add to the VM config: a subscriber `tdoa-collector` limited to `tdoa/#`, and one
-publisher per receiver (`tdoa/<id>/#`). Then point `mqtt.url` here at
-the VM broker (same wss URL and path the observers use for mqtt2.ve7kod.ca) with the collector login, and each site's `forward.py` at the
-same broker with its own login. Nothing else changes; the local broker can then go.
+| Port | What |
+|---|---|
+| 127.0.0.1:18842 | plain MQTT for tdoad itself (the collector) |
+| 127.0.0.1:18843 | websockets for the Cloudflare tunnel: receivers use `wss://<public host>:443/mqtt` |
+| 127.0.0.1:18151 | tdoad answering the plugin (`broker.authListen`): may this login / topic pass? |
+
+* Only receivers an admin added can log in. Each may publish only `tdoa/<id>/packets` and
+  `tdoa/<id>/status` and never read; the collector (`mqtt.username` with `mqtt.passFile`) only reads
+  `tdoa/…`. No superusers, no anonymous access, $SYS refused.
+* Receiver passwords are long random strings made by tdoad, shown once, stored as SHA-256.
+  20 failed logins in 10 minutes for one name and it is refused without checking.
+* Revoking stops publishing within 30 s (ACL cache) and logging in within 15 s (login cache).
+* Console: Receivers → **Add receiver…** / **Broker login…** (admins). Shell:
+  `./tdoad receiver list | add ID [NAME] | login ID | revoke ID` (password to a 0600 file).
+* Config: `"broker": {"authListen": "127.0.0.1:18151", "publicUrl": "wss://<public host>:443/mqtt"}`;
+  `authListen` must be loopback or tdoad refuses to start.
+* The Docker bridge on this machine has no outbound access, so the image builds with `network: host`.
+
+Fallback: Ridgeline's mqtt2 broker also accepts the two receivers (publisher accounts, Ridgeline
+v0.30.0), with `tdoa-collector` reading `tdoa/#` there.

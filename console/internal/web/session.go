@@ -326,7 +326,7 @@ func (s *Server) handleMe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, map[string]any{"user": u.Username, "role": u.Role, "stage": se.Stage, "csrf": se.CSRF,
-		"mustChange": u.MustChange, "expires": se.Expires, "version": s.cfg.Version})
+		"mustChange": u.MustChange, "expires": se.Expires, "version": s.cfg.Version, "brokerUrl": s.cfg.BrokerURL})
 }
 
 func (s *Server) handleChangePassword(w http.ResponseWriter, r *http.Request) {

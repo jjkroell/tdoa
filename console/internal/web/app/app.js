@@ -818,14 +818,19 @@
     if (hl.tc != null) row("Temperature", `${hl.tc} °C`);
     if (hl.untimed || hl.noedge || hl.nohdr) row("Untimed", `${hl.untimed || 0} (no edge ${hl.noedge || 0}, no header ${hl.nohdr || 0})`);
     row("Offset", fmt.us(r.offsetNs));
+    if (!r.sim && me.brokerUrl) row("Broker login", r.login ? `yes · last accepted ${fmt.ago(r.authAt)}` : "none (it cannot connect)");
     card.append(kv);
-    if (me.role === "admin") card.append(h("div", { class: "toolbar" }, h("button", { class: "btn small", onclick: () => receiverDialog(r) }, "Edit…")));
+    if (me.role === "admin") card.append(h("div", { class: "toolbar" }, h("button", { class: "btn small", onclick: () => receiverDialog(r) }, "Edit…"),
+      !r.sim && me.brokerUrl ? h("button", { class: "btn small", onclick: () => loginDialog(r) }, "Broker login…") : null));
     return card;
   }
 
   async function pageReceivers() {
     const el = clear($("#view-receivers"));
     el.append(h("h2", {}, "Receivers"), h("p", { class: "lede" }, "Each site's timing receiver. Positions come from the receiver's own GPS unless an admin pins them. The crystal figure is the measured error of the receiver's clock against GPS seconds; it is corrected for every packet."));
+    if (me.role === "admin" && me.brokerUrl && !state.sim)
+      el.append(h("div", { class: "toolbar" }, h("button", { class: "btn primary", onclick: addReceiverDialog }, "Add receiver…"),
+        h("span", { class: "muted" }, "A receiver needs a login from here before it can publish.")));
     let rxs = [];
     try { rxs = await api("/api/receivers?" + simQ()); } catch (e) { toast(e.message, true); }
     const grid = h("div", { class: "cards" });
@@ -836,7 +841,7 @@
       card.append(more);
       grid.append(card);
     }
-    if (!rxs.length) grid.append(h("div", { class: "empty" }, h("b", {}, "No receivers yet."), h("br"), "A receiver appears here the first time its forwarder publishes to the broker."));
+    if (!rxs.length) grid.append(h("div", { class: "empty" }, h("b", {}, "No receivers yet."), h("br"), me.brokerUrl && !state.sim ? "An admin adds each receiver here and gives its login to the receiver's owner." : "A receiver appears here the first time it publishes to the broker."));
     el.append(grid);
   }
 
@@ -1160,6 +1165,60 @@
       h("label", {}, "Offset (ns, subtracted from its times)", off),
       h("div", { class: "row" }, h("button", { class: "btn", type: "button", onclick: closeModal }, "Cancel"), h("button", { class: "btn primary", type: "submit" }, "Save")));
     openModal(form);
+  }
+
+  // ---------- receiver broker logins ----------
+  function addReceiverDialog() {
+    const id = h("input", { type: "text", maxlength: 32, placeholder: "e.g. rx-F7B7C8 (blank: make one up)", autocomplete: "off" });
+    const name = h("input", { type: "text", maxlength: 48, placeholder: "e.g. Back deck" });
+    const form = h("form", { onsubmit: async (e) => {
+      e.preventDefault();
+      try {
+        const c = await api("/api/receivers", { method: "POST", body: { id: id.value.trim(), name: name.value.trim() } });
+        credentialsDialog(c, true);
+      } catch (err) { toast(err.message, true); }
+    } }, h("h3", {}, "Add a receiver"),
+      h("p", { class: "muted" }, "Use the board's own id if you know it (type show over USB), so nothing on the board needs changing. Otherwise the setup steps include setting the board's id."),
+      h("label", {}, "Receiver id", id), h("label", {}, "Name", name),
+      h("div", { class: "row" }, h("button", { class: "btn", type: "button", onclick: closeModal }, "Cancel"), h("button", { class: "btn primary", type: "submit" }, "Add and make a login")));
+    openModal(form);
+  }
+
+  function loginDialog(r) {
+    const issue = async () => {
+      try { credentialsDialog(await api(`/api/receivers/${encodeURIComponent(r.id)}/login`, { method: "POST", body: {} }), false); }
+      catch (err) { toast(err.message, true); }
+    };
+    const revoke = async () => {
+      try { await api(`/api/receivers/${encodeURIComponent(r.id)}/login`, { method: "DELETE" }); closeModal(); toast("Login revoked: it stops publishing within a minute"); route(); }
+      catch (err) { toast(err.message, true); }
+    };
+    openModal(h("div", {}, h("h3", {}, "Broker login: " + r.id),
+      h("p", {}, r.login ? `This receiver has a login, issued ${fmt.ago(r.loginAt)}, last accepted ${fmt.ago(r.authAt)}.` : "This receiver has no login, so it cannot publish."),
+      h("p", { class: "muted" }, "A new password replaces the old one at once: the receiver stops publishing until it has the new one. Revoking stops it within a minute."),
+      h("div", { class: "row" }, h("button", { class: "btn", onclick: closeModal }, "Cancel"),
+        r.login ? h("button", { class: "btn danger", onclick: revoke }, "Revoke") : null,
+        h("button", { class: "btn primary", onclick: issue }, r.login ? "New password" : "Make a login"))));
+  }
+
+  function credentialsDialog(c, created) {
+    const pre = (text) => h("pre", { class: "creds" }, text);
+    const copy = (text, label) => h("button", { class: "btn small", type: "button", onclick: async () => {
+      try { await navigator.clipboard.writeText(text); toast(label + " copied"); } catch (_) { toast("Copy failed: select the text instead", true); }
+    } }, "Copy " + label.toLowerCase());
+    const wifi = `set id ${c.id}\nset mqtt.uri ${c.brokerUrl}\nset mqtt.user ${c.id}\nset mqtt.pass ${c.password}\nset mqtt.prefix ${c.prefix}\nreboot`;
+    const l1 = `set id ${c.id}\nreboot`;
+    const fwd = `python3 -I forward.py --port /dev/serial/by-id/<the L1> --broker ${c.brokerUrl} --user ${c.id} --pass-file ${c.id}.pass`;
+    openModal(h("div", {}, h("h3", {}, (created ? "Receiver added: " : "New login: ") + c.id),
+      h("p", { class: "warn-text" }, h("b", {}, "The password is shown only now."), " Copy it to the receiver or its owner before closing. If it is lost, make a new one."),
+      h("dl", { class: "kv" }, h("dt", {}, "Broker"), h("dd", {}, c.brokerUrl), h("dt", {}, "Username"), h("dd", {}, c.id),
+        h("dt", {}, "Password"), h("dd", { class: "secret" }, c.password)),
+      h("div", { class: "toolbar" }, copy(c.password, "Password")),
+      h("h4", {}, "Heltec V4, XIAO, Station G2 (Wi-Fi): type over USB"), pre(wifi), h("div", { class: "toolbar" }, copy(wifi, "Commands")),
+      h("h4", {}, "Wio Tracker L1 (USB to a small computer)"),
+      h("p", { class: "muted" }, "On the L1, over USB:"), pre(l1),
+      h("p", { class: "muted" }, `On the computer, put the password alone in ${c.id}.pass (chmod 600), then run:`), pre(fwd), h("div", { class: "toolbar" }, copy(fwd, "Command")),
+      h("div", { class: "row" }, h("button", { class: "btn primary", onclick: () => { closeModal(); route(); } }, "Done, I have copied it"))), true);
   }
 
   function referenceDialog(n) {

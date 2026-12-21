@@ -189,15 +189,20 @@ type Receiver struct {
 	CalSrc string  `json:"calSrc"`
 	CalN   int     `json:"calN"`
 	CalMAD float64 `json:"calMadNs"`
+	// Broker login (the console's own broker): whether one exists, when it
+	// was issued and when the broker last accepted it.
+	Login   bool  `json:"login"`
+	LoginAt int64 `json:"loginAt"`
+	AuthAt  int64 `json:"authAt"`
 }
 
-const rxCols = `id,name,sim,enabled,lat,lon,alt,pos_fixed,offset_ns,first_seen,last_seen,last_status,status,hw,fw,locked,sats,clock_ppm,source,cal_at,cal_src,cal_n,cal_mad`
+const rxCols = `id,name,sim,enabled,lat,lon,alt,pos_fixed,offset_ns,first_seen,last_seen,last_status,status,hw,fw,locked,sats,clock_ppm,source,cal_at,cal_src,cal_n,cal_mad,mqtt_hash IS NOT NULL,mqtt_set,mqtt_at`
 
 func scanRx(sc interface{ Scan(...any) error }) (Receiver, error) {
 	var r Receiver
 	err := sc.Scan(&r.ID, &r.Name, &r.Sim, &r.Enabled, &r.Lat, &r.Lon, &r.Alt, &r.PosFixed, &r.OffsetNs,
 		&r.FirstSeen, &r.LastSeen, &r.LastStatus, &r.Status, &r.HW, &r.FW, &r.Locked, &r.Sats, &r.ClockPPM, &r.Source,
-		&r.CalAt, &r.CalSrc, &r.CalN, &r.CalMAD)
+		&r.CalAt, &r.CalSrc, &r.CalN, &r.CalMAD, &r.Login, &r.LoginAt, &r.AuthAt)
 	return r, err
 }
 
@@ -207,6 +212,12 @@ func (s *Store) migrateReceivers() {
 		`ALTER TABLE receivers ADD COLUMN cal_src TEXT NOT NULL DEFAULT ''`,
 		`ALTER TABLE receivers ADD COLUMN cal_n INTEGER NOT NULL DEFAULT 0`,
 		`ALTER TABLE receivers ADD COLUMN cal_mad REAL NOT NULL DEFAULT 0`,
+		// Broker login: SHA-256 of a long random password the console issued
+		// (NULL = no login), when it was issued, and when the broker last let
+		// it in.
+		`ALTER TABLE receivers ADD COLUMN mqtt_hash BLOB`,
+		`ALTER TABLE receivers ADD COLUMN mqtt_set INTEGER NOT NULL DEFAULT 0`,
+		`ALTER TABLE receivers ADD COLUMN mqtt_at INTEGER NOT NULL DEFAULT 0`,
 	} {
 		s.DB.Exec(q)
 	}
@@ -243,6 +254,46 @@ func (s *Store) Receivers() ([]Receiver, error) {
 
 func (s *Store) Receiver(id string) (Receiver, error) {
 	return scanRx(s.DB.QueryRow(`SELECT `+rxCols+` FROM receivers WHERE id=?`, id))
+}
+
+// CreateReceiver adds a live receiver an admin set up ahead of it being heard.
+func (s *Store) CreateReceiver(id, name string) error {
+	if name == "" {
+		name = id
+	}
+	_, err := s.DB.Exec(`INSERT INTO receivers(id,name,sim,first_seen,last_seen,source) VALUES(?,?,0,?,0,'')`, id, name, now())
+	return err
+}
+
+// SetReceiverLogin stores the hash of a newly issued broker password (nil
+// removes the login). It reports false when there is no such live receiver.
+func (s *Store) SetReceiverLogin(id string, hash []byte) (bool, error) {
+	var res sql.Result
+	var err error
+	if hash == nil {
+		res, err = s.DB.Exec(`UPDATE receivers SET mqtt_hash=NULL, mqtt_set=0 WHERE id=? AND sim=0`, id)
+	} else {
+		res, err = s.DB.Exec(`UPDATE receivers SET mqtt_hash=?, mqtt_set=? WHERE id=? AND sim=0`, hash, now(), id)
+	}
+	if err != nil {
+		return false, err
+	}
+	n, _ := res.RowsAffected()
+	return n > 0, nil
+}
+
+// ReceiverLoginHash returns a live receiver's broker password hash, if it has one.
+func (s *Store) ReceiverLoginHash(id string) ([]byte, bool) {
+	var h []byte
+	if err := s.DB.QueryRow(`SELECT mqtt_hash FROM receivers WHERE id=? AND sim=0 AND mqtt_hash IS NOT NULL`, id).Scan(&h); err != nil {
+		return nil, false
+	}
+	return h, len(h) > 0
+}
+
+// TouchReceiverAuth records that the broker accepted a receiver's login.
+func (s *Store) TouchReceiverAuth(id string) {
+	s.DB.Exec(`UPDATE receivers SET mqtt_at=? WHERE id=?`, now(), id)
 }
 
 // TouchReceiver records that a receiver was heard from.
