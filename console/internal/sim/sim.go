@@ -44,10 +44,27 @@ var sites = []site{
 	{"sim-sumas", "SIM Sumas Mtn", 49.0889, -122.2264, 0, true},
 	{"sim-whiterock", "SIM White Rock", 49.0254, -122.8027, 0, true},
 	{"sim-tsawwassen", "SIM Tsawwassen", 49.0153, -123.0864, 0, true},
+	// Central Vancouver Island (added later)
+	{"sim-parksville", "SIM Parksville", 49.3195, -124.3155, 0, false},
 }
 
 // lmNames name the Lower Mainland nodes, so they are told apart from the first set.
 var lmNames = []string{"Junco", "Towhee", "Chickadee", "Nuthatch", "Flicker", "Swallow", "Siskin", "Bushtit"}
+
+// Central Vancouver Island nodes: named, and placed near these towns.
+var ciNames = []string{"Kingfisher", "Sapsucker", "Wren", "Grosbeak", "Pintail", "Bufflehead", "Goldeneye", "Scoter"}
+
+var ciTowns = []struct{ lat, lon float64 }{
+	{49.1659, -123.9401}, // Nanaimo
+	{49.2500, -124.0700}, // Lantzville
+	{49.2700, -124.2000}, // Nanoose Bay
+	{49.3195, -124.3155}, // Parksville
+	{49.3480, -124.4430}, // Qualicum Beach
+	{49.2900, -124.3600}, // Errington
+	{48.9950, -123.8200}, // Ladysmith
+	{49.1100, -123.8600}, // Cedar
+	{49.1600, -123.7800}, // Gabriola
+}
 
 var names = []string{"Kestrel", "Osprey", "Heron", "Cormorant", "Raven", "Merlin", "Puffin", "Grebe", "Loon",
 	"Harrier", "Plover", "Murrelet", "Dipper", "Shrike", "Tern", "Auklet", "Waxwing", "Bittern", "Curlew", "Sanderling"}
@@ -61,6 +78,7 @@ type Node struct {
 	Reference bool    `json:"reference"`
 	Repeater  bool    `json:"repeater"`
 	LM        bool    `json:"lm,omitempty"` // one of the Lower Mainland nodes
+	CI        bool    `json:"ci,omitempty"` // one of the central Vancouver Island nodes
 	Pub       []byte  `json:"-"`
 	Rate      float64 `json:"-"` // transmissions per minute
 	nextAdv   time.Time
@@ -107,21 +125,48 @@ func (s *Sim) loadN() (int, bool) {
 	return len(sv.Offsets), true
 }
 
-// topUp adds what a saved state from before the Lower Mainland group lacks:
-// offsets for the new receivers and that area's nodes. Reports whether it changed anything.
+// topUp adds what an older saved state lacks: offsets for receivers added
+// since, and the Lower Mainland and central Island nodes. The saved nodes stay
+// where they are. Reports whether it changed anything.
 func (s *Sim) topUp(r *mrand.Rand, saved int) bool {
 	changed := false
 	for i := saved; i < len(sites); i++ {
 		sites[i].offset = (r.Float64()*2 - 1) * 3000
 		changed = true
 	}
+	hasLM, hasCI := false, false
 	for _, n := range s.nodes {
-		if n.LM {
-			return changed
-		}
+		hasLM = hasLM || n.LM
+		hasCI = hasCI || n.CI
 	}
-	s.nodes = append(s.nodes, inventLM(r)...)
-	return true
+	if !hasLM {
+		s.nodes = append(s.nodes, inventLM(r)...)
+		changed = true
+	}
+	if !hasCI {
+		s.nodes = append(s.nodes, inventCI(r)...)
+		changed = true
+	}
+	return changed
+}
+
+// inventCI makes the central Vancouver Island nodes, each within a few
+// kilometres of one of ciTowns.
+func inventCI(r *mrand.Rand) []*Node {
+	var out []*Node
+	for i, name := range ciNames {
+		t := ciTowns[r.Intn(len(ciTowns))]
+		pub := make([]byte, 32)
+		rand.Read(pub)
+		out = append(out, &Node{
+			Name: "SIM " + name, Pub: pub, Key: "pk:" + strings.ToUpper(hex.EncodeToString(pub)),
+			Lat:       t.lat + r.NormFloat64()*0.02,
+			Lon:       t.lon + r.NormFloat64()*0.03,
+			Reference: i == 0, Repeater: i%4 != 3, CI: true,
+			Rate: 0.5 + r.Float64()*3,
+		})
+	}
+	return out
 }
 
 // inventLM makes the Lower Mainland nodes, between pairs of that group's receivers.
@@ -209,7 +254,7 @@ func (s *Sim) Start(nodes int) {
 			for i := range sites {
 				sites[i].offset = (r.Float64()*2 - 1) * 3000 // up to ±3 µs of cable, radio and firmware delay
 			}
-			s.nodes = append(invent(r, nodes), inventLM(r)...)
+			s.nodes = append(append(invent(r, nodes), inventLM(r)...), inventCI(r)...)
 			s.save()
 		}
 	}
