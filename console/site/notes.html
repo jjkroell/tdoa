@@ -25,6 +25,8 @@
     <div class="toc-head"><strong>Questions</strong>
       <span class="toc-actions"><button type="button" id="open-all">Expand all</button><button type="button" id="close-all">Collapse all</button></span></div>
     <ol>
+      <li><a href="#simulation">How does the simulation work? Can it be restarted from scratch?</a> <span class="muted small">21 Dec 2026</span></li>
+      <li><a href="#bench-two-l1">How closely do two receivers side by side agree?</a> <span class="muted small">21 Dec 2026</span></li>
       <li><a href="#references">Can an admin give a position to any repeater, or only to ones that feed the system?</a> <span class="muted small">21 Dec 2026</span></li>
       <li><a href="#station-g2">What about a Station G2?</a> <span class="muted small">21 Dec 2026</span></li>
       <li><a href="#station-g3">Can a Station G3 running virtual companions be a receiver if a GPS is added?</a> <span class="muted small">21 Dec 2026</span></li>
@@ -34,6 +36,129 @@
   </nav>
 
   <!-- Each question: one <details class="q"> with an id, newest at the top; add it to the list above too. -->
+
+  <details class="q" id="simulation">
+    <summary>
+      <h2>How does the simulation work? Can it be restarted from scratch?</h2>
+      <span class="meta">21 Dec 2026 · console, simulation</span>
+    </summary>
+    <div class="body">
+      <p class="ask">Is the simulation a cycle, or does it just carry on? Can someone stop it and start it from scratch
+        to watch the picture build?</p>
+      <div class="banner"><strong>Short answer:</strong> it carries on; it is not a loop. <em>Stop</em> pauses it and
+        <em>Start</em> picks up with the same nodes. To watch the picture build from nothing, an admin chooses
+        <em>Delete sim data</em> and then <em>Start</em>: that invents a new set of nodes in new places.</div>
+
+      <details class="sub" open id="sim-how">
+        <summary><h3>What it does</h3></summary>
+        <div class="body">
+          <ul>
+            <li><strong>Pretend receivers on real high spots:</strong> ten of them, around the Strait of Georgia and
+              the Lower Mainland. Each gets a random hidden delay of up to ±3 µs, like the cable, radio and firmware
+              delays a real receiver has.</li>
+            <li><strong>Invented nodes:</strong> 24 transmitters placed at random between the receivers, each with a
+              bird name (<em>SIM Heron</em>, <em>SIM Junco</em>…). Most act as repeaters and transmit every 20
+              seconds to 2 minutes; each also sends an advert every one to three minutes. A few are marked as references, with
+              their positions known, so calibration has something to work with.</li>
+            <li><strong>Arrival times worked out from distance:</strong> for each transmission, every receiver in
+              range gets a time stamp equal to the distance divided by the speed of light, plus its hidden delay,
+              plus 1.5 µs of random timing noise. 7% of stamps land 25–35 µs late, to test the solver against the
+              stray readings seen in earlier field data. Receivers more than 20 km away hear less often.</li>
+            <li><strong>Exactly the same path as real data from there:</strong> the console groups, calibrates and
+              solves sim stamps the same way it handles real ones. It never sees where the invented nodes really
+              are. Those true positions are drawn as purple crosses (sim mode only), so the estimates can be
+              checked against them.</li>
+          </ul>
+          <p>Sim data is kept apart from live data. The <em>Live / Simulation</em> switch chooses which one the map
+            and pages show, and deleting sim data never touches live data.</p>
+        </div>
+      </details>
+
+      <details class="sub" open id="sim-build">
+        <summary><h3>Watching the picture build</h3></summary>
+        <div class="body">
+          <ol>
+            <li>Admin page, Simulator: <em>Delete sim data</em> (stops it and clears everything it made).</li>
+            <li><em>Start</em>. The console switches to sim mode.</li>
+            <li>Within a minute, packets start arriving and the first rough estimates appear.</li>
+            <li>The references are marked after a few seconds. Each receiver's hidden delay is measured
+              automatically once it has heard 50 reference packets, and after that the spots tighten.</li>
+            <li>Over the next 10–30 minutes, each node's heat narrows towards its purple cross as transmissions pile
+              up. A node's estimate uses its latest 250 transmissions.</li>
+          </ol>
+          <p>Start, Stop and Delete are admin-only. Anyone signed in to the console sees the result.</p>
+        </div>
+      </details>
+    </div>
+  </details>
+
+  <details class="q" id="bench-two-l1">
+    <summary>
+      <h2>How closely do two receivers side by side agree?</h2>
+      <span class="meta">21 Dec 2026 · bench test, timing</span>
+    </summary>
+    <div class="body">
+      <p class="ask">The first bench test: two Wio Tracker L1 receivers (firmware 0.1.1) about 13 m apart, one
+        indoors and one outside, both with GPS and the timing-pulse wire. Side by side, both should stamp every packet
+        at the same instant, so any difference between them is error.</p>
+      <div class="banner"><strong>Short answer:</strong> on average they agree to within 0.2 µs. A single packet is
+        off by about 2 µs (typical) and never more than 11 µs. Those errors are independent from packet to packet, so
+        they average away. There was no sign of the ~30 µs “second lump” seen in earlier field data.</div>
+
+      <details class="sub" open id="bench-numbers">
+        <summary><h3>The numbers</h3></summary>
+        <div class="body">
+          <p>4.7 hours on 21 Dec 2026, with 1,964 transmissions heard by both. Neither receiver lost GPS lock.</p>
+          <div class="table"><table>
+            <tr><th>Measure</th><th>Result</th></tr>
+            <tr><td>Average difference</td><td>−0.20 µs: a small fixed offset, which calibration removes</td></tr>
+            <tr><td>Typical spread for one packet</td><td>about 2 µs (robust); 3.5 µs counting the wider ones</td></tr>
+            <tr><td>Within ±1 / ±2 / ±5 µs</td><td>45% / 60% / 81%</td></tr>
+            <tr><td>Largest difference</td><td>11 µs; only 0.3% of packets were more than 10 µs off</td></tr>
+            <tr><td>25–40 µs “second lump”</td><td>none</td></tr>
+          </table></div>
+          <p>The shape: a sharp peak at zero, with a flat spread that stops at about ±10 µs.</p>
+        </div>
+      </details>
+
+      <details class="sub" open id="bench-cause">
+        <summary><h3>Where the error comes from</h3></summary>
+        <div class="body">
+          <ul>
+            <li><strong>The radio, not the clocks.</strong> Each receiver stamps a packet twice, at the header and at
+              the end. Between the two receivers, both stamps are off by the same amount, to within 0.07 µs. So the
+              error is set once per packet, when the radio locks on to it.</li>
+            <li><strong>Packets don't share it.</strong> Packets a second apart have unrelated errors. If the clocks or
+              the timing pulse were wandering, nearby packets would err alike.</li>
+            <li><strong>Little else matters.</strong> Frequency error, packet length, packet type, temperature and
+              clock rate made no measurable difference. Weak signals (SNR below −5 dB) spread a little wider: about
+              2.6 µs instead of 1.7 µs.</li>
+            <li><strong>Temperature: not settled.</strong> As the outdoor unit cooled from 11 °C to 1 °C, the average
+              for the busiest node drifted by about half a microsecond. That is small, and could be down to the
+              traffic. An overnight run through the cold will tell.</li>
+          </ul>
+        </div>
+      </details>
+
+      <details class="sub" open id="bench-averaging">
+        <summary><h3>Why that is good news: averaging</h3></summary>
+        <div class="body">
+          <p>Independent errors shrink when many packets are averaged:</p>
+          <div class="table"><table>
+            <tr><th>Packets averaged</th><th>Remaining timing error</th><th>Same as a distance of</th></tr>
+            <tr><td>10</td><td>~1.1 µs</td><td>~330 m</td></tr>
+            <tr><td>100</td><td>~350 ns</td><td>~100 m</td></tr>
+            <tr><td>1,000</td><td>~110 ns</td><td>~33 m</td></tr>
+          </table></div>
+          <p>A busy repeater relays hundreds of packets an hour, so averages like these are realistic. These are
+            timing errors. How they turn into position accuracy depends on how the receivers are spread around the
+            node: three or more, kilometres apart, on different sides.</p>
+          <p>Two receivers 13 m apart can't locate anything, which is why the console shows no position for real
+            nodes yet. That needs a third receiver at a separate site.</p>
+        </div>
+      </details>
+    </div>
+  </details>
 
   <details class="q" id="references">
     <summary>
