@@ -250,7 +250,7 @@
       } }, label);
       toggles.append(b);
     }
-    map.on("click", () => { if (state.focus) closeDrawer(); });
+    map.on("click", () => { if (state.focus || layerGroups.focus.getLayers().length) closeDrawer(); });
   }
 
   function setBase(name) {
@@ -445,9 +445,9 @@
   function openDrawer() { $("#drawer").hidden = false; return clear($("#drawer-body")); }
   function closeDrawer() {
     $("#drawer").hidden = true;
+    layerGroups.focus.clearLayers(); // a transmission's arcs go with the panel, however it was opened
     if (state.focus) {
       state.focus = null;
-      layerGroups.focus.clearLayers();
       if (focusHeat) { map.removeLayer(focusHeat); focusHeat = null; }
       drawEstimates(); drawTruth(); applyLayers();
     }
@@ -562,6 +562,10 @@
     if (!target) return;
     clear(target);
     if (!intoBody) target.append(h("h2", {}, nodeLabel(nodeKey) || `Event ${id}`));
+    if (g.curves.some((c) => c.branch === "ok")) target.append(h("div", { class: "note" },
+      "The coloured arcs on the map are this one transmission. Each arc is every place where the difference in arrival time at one pair of receivers fits; the node is where they cross. ",
+      h("button", { class: "btn small", type: "button", onclick: (ev) => { grp.clearLayers(); ev.currentTarget.remove(); } }, "Hide arcs"),
+      " They also go when this panel closes (× or Esc) or you click the map."));
     target.append(h("h3", {}, "Arrival times"), ladder(g));
     if (g.note) target.append(h("div", { class: "note" }, g.note));
     const bad = g.curves.filter((c) => c.branch === "impossible");
