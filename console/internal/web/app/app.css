@@ -98,6 +98,12 @@ body.base-light .heat-layer { mix-blend-mode: normal; }
 .k.fix { width: 6px; height: 6px; margin: 0 7px 0 2px; vertical-align: 1px; background: linear-gradient(90deg, var(--cyan) 50%, var(--red) 50%); }
 .k.truth { border-radius: 0; background: linear-gradient(45deg, transparent 42%, var(--violet) 42% 58%, transparent 58%), linear-gradient(-45deg, transparent 42%, var(--violet) 42% 58%, transparent 58%); }
 body:not(.sim) .sim-only { display: none; }
+.sim-ctl { align-items: center; }
+.sim-ctl .sim-state { padding: 5px 8px 5px 10px; font-size: 12.5px; color: var(--muted); white-space: nowrap; }
+.sim-ctl .sim-state::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; background: var(--amber); vertical-align: 1px; }
+.sim-ctl .sim-state.running { color: var(--text); }
+.sim-ctl .sim-state.running::before { background: var(--green); }
+.sim-ctl button:disabled { opacity: .5; cursor: default; }
 
 /* markers */
 .rx-icon { width: 18px; height: 18px; }

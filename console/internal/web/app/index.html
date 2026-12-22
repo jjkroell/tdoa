@@ -54,6 +54,9 @@
         <button data-base="dark" class="on" type="button">Dark</button><button data-base="osm" type="button">Street</button><button data-base="topo" type="button">Terrain</button>
       </div>
       <div class="layers" id="layer-toggles"></div>
+      <div class="seg sim-ctl sim-only admin-only" id="sim-ctl" role="group" aria-label="Simulator">
+        <span class="sim-state" id="sim-state" role="status">Simulator</span><button type="button" id="sim-toggle">Pause</button><button type="button" id="sim-restart" title="Delete all simulated data, invent new nodes and start again, so you can watch the map build">Restart fresh</button>
+      </div>
     </div>
     <div class="legend" id="legend">
       <div class="lg-title">Where the node probably is</div>

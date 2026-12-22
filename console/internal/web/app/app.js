@@ -117,6 +117,7 @@
   function wireShell() {
     $("#mode-live").onclick = () => setMode(false);
     $("#mode-sim").onclick = () => setMode(true);
+    initSimCtl();
     const menu = $("#user-menu");
     $("#user-btn").onclick = (e) => { e.stopPropagation(); menu.hidden = !menu.hidden; };
     document.addEventListener("click", () => menu.hidden = true);
@@ -157,6 +158,42 @@
     render();
   }
 
+  // ---------------------------------------------------------------- simulator controls (admin page and map)
+  const simToast = { start: "Simulator started", stop: "Simulator paused", purge: "Sim data deleted", restart: "Simulator restarted: new nodes, empty map" };
+  async function simAction(a) {
+    try {
+      await api("/api/sim/" + a, { method: "POST", body: {} });
+      toast(simToast[a] || "Simulator: " + a);
+      if ((a === "start" || a === "restart") && !state.sim) setMode(true);
+      refreshTop();
+      if (state.view === "map") { if (a === "restart" || a === "purge") closeDrawer(); loadMap(); }
+      return true;
+    } catch (e) { toast(e.message, true); return false; }
+  }
+
+  // The map's simulator bar (admins, Simulation mode): pause or resume, and restart fresh.
+  let simBusy = false;
+  function setSimCtl(running) {
+    const st = $("#sim-state"), tg = $("#sim-toggle");
+    if (!st) return;
+    st.textContent = running ? "Simulator running" : "Simulator paused";
+    st.classList.toggle("running", !!running);
+    tg.textContent = running ? "Pause" : "Resume";
+    tg.title = running ? "Stop sending simulated packets; the map keeps what it has" : "Carry on with the same simulated nodes";
+    tg.dataset.running = running ? "1" : "0";
+  }
+  function initSimCtl() {
+    const run = async (a) => {
+      if (simBusy) return;
+      simBusy = true; $("#sim-toggle").disabled = $("#sim-restart").disabled = true;
+      await simAction(a);
+      simBusy = false; $("#sim-toggle").disabled = $("#sim-restart").disabled = false;
+    };
+    $("#sim-toggle").onclick = () => run($("#sim-toggle").dataset.running === "1" ? "stop" : "start");
+    $("#sim-restart").onclick = () => confirmDialog("Restart the simulation from scratch?",
+      "All simulated data is deleted and new nodes are invented in new places, then it starts again, so you can watch the map build. Live data is not touched.", () => run("restart"));
+  }
+
   async function refreshTop() {
     try {
       const j = await api("/api/summary?" + simQ());
@@ -170,6 +207,7 @@
       );
       if (!state.sim && !j.mqtt) el.append(h("span", { class: "warn", title: "The collector is not connected to the MQTT broker" }, h("b", {}, "MQTT offline")));
       if (state.sim && !j.simRunning) el.append(h("span", { class: "muted" }, "simulator stopped"));
+      if (state.sim) setSimCtl(j.simRunning);
     } catch (_) {}
   }
 
@@ -1027,10 +1065,7 @@
         h("button", { class: "btn danger", disabled: !sim.hasData, onclick: () => confirmDialog("Delete all simulated data?", "Receivers, nodes and events made by the simulator are removed. Live data is not touched.", () => simAct("purge")) }, "Delete sim data"),
         h("span", { class: "muted" }, sim.running ? `running since ${fmt.dt(sim.since)}, ${fmt.n(sim.sent)} transmissions` : "stopped")));
     left.append(simCard);
-    async function simAct(a) {
-      try { await api("/api/sim/" + a, { method: "POST", body: {} }); toast({ start: "Simulator started", stop: "Simulator stopped", purge: "Sim data deleted", restart: "Simulator restarted: new nodes, empty map" }[a] || "Simulator: " + a); if ((a === "start" || a === "restart") && !state.sim) setMode(true); pageAdmin(); }
-      catch (e) { toast(e.message, true); }
-    }
+    async function simAct(a) { if (await simAction(a)) pageAdmin(); }
 
     // settings
     const set = await api("/api/settings").catch(() => null);
