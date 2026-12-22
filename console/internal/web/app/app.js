@@ -1058,7 +1058,7 @@
     const sim = await api("/api/sim").catch(() => ({}));
     left.append(h("h3", {}, "Simulator"));
     const simCard = h("div", { class: "card" },
-      h("p", { class: "muted" }, "Ten receivers on summits and high spots (Strait of Georgia and Lower Mainland) and 24 invented nodes, run through the same ingest, grouping, calibration and solver as real data. Receivers get random hidden delays (±3 µs), 1.5 µs timing noise, and 7% of stamps land 25–35 µs late, like the field data. Sim data never mixes with live data; switch with the Live / Simulation toggle."),
+      h("p", { class: "muted" }, "Eleven receivers on summits and high spots (Strait of Georgia, Lower Mainland and central Vancouver Island) and 32 invented nodes, run through the same ingest, grouping, calibration and solver as real data. Receivers get random hidden delays (±3 µs), 1.5 µs timing noise, and 7% of stamps land 25–35 µs late, like the field data. Sim data never mixes with live data; switch with the Live / Simulation toggle."),
       h("div", { class: "toolbar" },
         sim.running ? h("button", { class: "btn", onclick: () => simAct("stop") }, "Stop") : h("button", { class: "btn primary", onclick: () => simAct("start") }, "Start"),
         h("button", { class: "btn", onclick: () => confirmDialog("Restart the simulation from scratch?", "All simulated data is deleted and new nodes are invented in new places, then it starts again, so you can watch the picture build. Live data is not touched.", () => simAct("restart")) }, "Restart fresh"),
