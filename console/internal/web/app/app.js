@@ -336,7 +336,6 @@
     const svg = s("svg", { viewBox: "0 0 18 18", class: "rx-icon " + cls }, s("path", { class: "d", d: "M9 1.5 16.5 9 9 16.5 1.5 9z" }));
     return L.divIcon({ html: svg, className: "", iconSize: [18, 18], iconAnchor: [9, 9] });
   }
-  function divText(cls, text) { return h("div", { class: cls }, text); }
 
   function drawReceivers() {
     const g = layerGroups.receivers; g.clearLayers();
@@ -347,7 +346,6 @@
         h("div", { class: "tt-sub" }, `${r.locked ? "GPS locked" : "NO LOCK"} · ${r.sats} sats · ${fmt.ago(r.lastSeen)}`)), { direction: "top", offset: [0, -8] });
       m.on("click", (e) => { L.DomEvent.stopPropagation(e); openReceiver(r.id); });
       g.addLayer(m);
-      g.addLayer(L.marker([r.lat, r.lon], { icon: L.divIcon({ html: divText("rx-label", r.name || r.id), className: "", iconSize: [0, 0], iconAnchor: [-12, 6] }), interactive: false, keyboard: false }));
     }
   }
 
@@ -384,7 +382,9 @@
       if (!n.reference || n.refLat == null) continue;
       const why = n.estLat != null ? `estimate ±${fmt.km(n.estRadiusM)} (filled green dot)`
         : n.multi ? "not located yet" : "heard by only one receiver so far — no estimate, and no use for calibration yet";
-      g.addLayer(L.circleMarker([n.refLat, n.refLon], { radius: 6, color: "#5ee08a", weight: 2, fill: false })
+      // the ring is only 2 px of outline, so it ignores the mouse; an invisible, larger disc over it takes the click
+      g.addLayer(L.circleMarker([n.refLat, n.refLon], { radius: 6, color: "#5ee08a", weight: 2, fill: false, interactive: false }));
+      g.addLayer(L.circleMarker([n.refLat, n.refLon], { radius: 14, stroke: false, fill: true, fillColor: "#5ee08a", fillOpacity: 0.001 })
         .bindTooltip(h("div", {}, h("div", { class: "tt-name" }, n.name || nodeLabel(n.key)), h("div", { class: "tt-sub" }, "reference — known position"), h("div", { class: "tt-sub" }, why)), { direction: "top", offset: [0, -6] })
         .on("click", (e) => { L.DomEvent.stopPropagation(e); openNode(n.key); }));
     }

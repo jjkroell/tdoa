@@ -98,7 +98,6 @@ body:not(.sim) .sim-only { display: none; }
 .rx-icon .d { fill: var(--cyan); stroke: #062520; stroke-width: 1.5; }
 .rx-icon.stale .d { fill: var(--faint); }
 .rx-icon.nolock .d { fill: var(--red); }
-.rx-label { font: 11px var(--mono); color: var(--cyan); text-shadow: 0 1px 2px #000, 0 0 4px #000; white-space: nowrap; }
 .node-dot { width: 12px; height: 12px; }
 .node-dot .c { fill: var(--amber); stroke: #2a1700; stroke-width: 1.5; }
 .node-dot.ref .c { fill: var(--green); }
