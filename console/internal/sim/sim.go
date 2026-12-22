@@ -29,16 +29,25 @@ type site struct {
 	id, name string
 	lat, lon float64
 	offset   float64 // the receiver's own fixed delay, ns (what calibration should find)
+	lm       bool    // part of the Lower Mainland group
 }
 
 var sites = []site{
-	{"sim-benson", "SIM Mt Benson", 49.1527, -124.0582, 0},
-	{"sim-gardner", "SIM Mt Gardner", 49.3847, -123.3906, 0},
-	{"sim-galiano", "SIM Mt Galiano", 48.9405, -123.4545, 0},
-	{"sim-seymour", "SIM Mt Seymour", 49.3667, -122.9447, 0},
-	{"sim-texada", "SIM Mt Shepherd", 49.6876, -124.4278, 0},
-	{"sim-prevost", "SIM Mt Prevost", 48.8268, -123.7647, 0},
+	{"sim-benson", "SIM Mt Benson", 49.1527, -124.0582, 0, false},
+	{"sim-gardner", "SIM Mt Gardner", 49.3847, -123.3906, 0, false},
+	{"sim-galiano", "SIM Mt Galiano", 48.9405, -123.4545, 0, false},
+	{"sim-seymour", "SIM Mt Seymour", 49.3667, -122.9447, 0, true},
+	{"sim-texada", "SIM Mt Shepherd", 49.6876, -124.4278, 0, false},
+	{"sim-prevost", "SIM Mt Prevost", 48.8268, -123.7647, 0, false},
+	// Lower Mainland (added later; positions approximate, it is a simulation)
+	{"sim-burnaby", "SIM Burnaby Mtn", 49.2794, -122.9171, 0, true},
+	{"sim-sumas", "SIM Sumas Mtn", 49.0889, -122.2264, 0, true},
+	{"sim-whiterock", "SIM White Rock", 49.0254, -122.8027, 0, true},
+	{"sim-tsawwassen", "SIM Tsawwassen", 49.0153, -123.0864, 0, true},
 }
+
+// lmNames name the Lower Mainland nodes, so they are told apart from the first set.
+var lmNames = []string{"Junco", "Towhee", "Chickadee", "Nuthatch", "Flicker", "Swallow", "Siskin", "Bushtit"}
 
 var names = []string{"Kestrel", "Osprey", "Heron", "Cormorant", "Raven", "Merlin", "Puffin", "Grebe", "Loon",
 	"Harrier", "Plover", "Murrelet", "Dipper", "Shrike", "Tern", "Auklet", "Waxwing", "Bittern", "Curlew", "Sanderling"}
@@ -51,6 +60,7 @@ type Node struct {
 	Lon       float64 `json:"lon"`
 	Reference bool    `json:"reference"`
 	Repeater  bool    `json:"repeater"`
+	LM        bool    `json:"lm,omitempty"` // one of the Lower Mainland nodes
 	Pub       []byte  `json:"-"`
 	Rate      float64 `json:"-"` // transmissions per minute
 	nextAdv   time.Time
@@ -80,10 +90,10 @@ func (s *Sim) save() {
 	s.st.SetSetting("sim.state", string(b))
 }
 
-func (s *Sim) load() bool {
+func (s *Sim) loadN() (int, bool) {
 	var sv saved
-	if json.Unmarshal([]byte(s.st.Setting("sim.state", "")), &sv) != nil || len(sv.Nodes) == 0 || len(sv.Offsets) != len(sites) {
-		return false
+	if json.Unmarshal([]byte(s.st.Setting("sim.state", "")), &sv) != nil || len(sv.Nodes) == 0 || len(sv.Offsets) > len(sites) {
+		return 0, false
 	}
 	s.nodes = nil
 	for _, n := range sv.Nodes {
@@ -91,10 +101,52 @@ func (s *Sim) load() bool {
 		nd.Pub, nd.Rate = n.Pub, n.Rate
 		s.nodes = append(s.nodes, &nd)
 	}
-	for i := range sites {
+	for i := range sv.Offsets {
 		sites[i].offset = sv.Offsets[i]
 	}
+	return len(sv.Offsets), true
+}
+
+// topUp adds what a saved state from before the Lower Mainland group lacks:
+// offsets for the new receivers and that area's nodes. Reports whether it changed anything.
+func (s *Sim) topUp(r *mrand.Rand, saved int) bool {
+	changed := false
+	for i := saved; i < len(sites); i++ {
+		sites[i].offset = (r.Float64()*2 - 1) * 3000
+		changed = true
+	}
+	for _, n := range s.nodes {
+		if n.LM {
+			return changed
+		}
+	}
+	s.nodes = append(s.nodes, inventLM(r)...)
 	return true
+}
+
+// inventLM makes the Lower Mainland nodes, between pairs of that group's receivers.
+func inventLM(r *mrand.Rand) []*Node {
+	var lm []site
+	for _, st := range sites {
+		if st.lm {
+			lm = append(lm, st)
+		}
+	}
+	var out []*Node
+	for i, name := range lmNames {
+		a, b := lm[r.Intn(len(lm))], lm[r.Intn(len(lm))]
+		t := r.Float64()
+		pub := make([]byte, 32)
+		rand.Read(pub)
+		out = append(out, &Node{
+			Name: "SIM " + name, Pub: pub, Key: "pk:" + strings.ToUpper(hex.EncodeToString(pub)),
+			Lat:       a.lat + (b.lat-a.lat)*t + r.NormFloat64()*0.04,
+			Lon:       a.lon + (b.lon-a.lon)*t + r.NormFloat64()*0.06,
+			Reference: i < 2, Repeater: i%4 != 3, LM: true,
+			Rate: 0.5 + r.Float64()*3,
+		})
+	}
+	return out
 }
 
 // Resume restarts the simulator after a restart if it was running.
@@ -146,12 +198,18 @@ func (s *Sim) Start(nodes int) {
 	ctx, cancel := context.WithCancel(context.Background())
 	s.cancel, s.started, s.sent = cancel, time.Now(), 0
 	r := mrand.New(mrand.NewSource(time.Now().UnixNano()))
-	if len(s.nodes) == 0 && !s.load() {
-		for i := range sites {
-			sites[i].offset = (r.Float64()*2 - 1) * 3000 // up to ±3 µs of cable, radio and firmware delay
+	if len(s.nodes) == 0 {
+		if n, ok := s.loadN(); ok {
+			if s.topUp(r, n) {
+				s.save()
+			}
+		} else {
+			for i := range sites {
+				sites[i].offset = (r.Float64()*2 - 1) * 3000 // up to ±3 µs of cable, radio and firmware delay
+			}
+			s.nodes = append(invent(r, nodes), inventLM(r)...)
+			s.save()
 		}
-		s.nodes = invent(r, nodes)
-		s.save()
 	}
 	s.st.SetSetting("sim.running", "1")
 	s.mu.Unlock()

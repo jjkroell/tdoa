@@ -90,7 +90,7 @@ body.base-light .heat-layer { mix-blend-mode: normal; }
 .k.ref { background: var(--green); }
 .k.refpos { border: 2px solid var(--green); background: none; }
 .k.weak { background: #9a7a46; }
-.k.truth { border: 2px solid var(--violet); background: none; }
+.k.truth { border-radius: 0; background: linear-gradient(45deg, transparent 42%, var(--violet) 42% 58%, transparent 58%), linear-gradient(-45deg, transparent 42%, var(--violet) 42% 58%, transparent 58%); }
 body:not(.sim) .sim-only { display: none; }
 
 /* markers */
