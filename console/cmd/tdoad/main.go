@@ -29,6 +29,7 @@ import (
 	"tdoaweb/internal/broker"
 	"tdoaweb/internal/engine"
 	"tdoaweb/internal/ingest"
+	"tdoaweb/internal/metrics"
 	"tdoaweb/internal/sim"
 	"tdoaweb/internal/store"
 	"tdoaweb/internal/web"
@@ -47,6 +48,11 @@ type config struct {
 	InsecureLocal bool              `json:"insecureLocal"`
 	MQTT          ingest.MQTTConfig `json:"mqtt"`
 	Broker        brokerConfig      `json:"broker"`
+	// Metrics is a loopback-only address for the Prometheus /metrics page
+	// (receiver and collector health, never positions); "" = off.
+	Metrics struct {
+		Listen string `json:"listen"`
+	} `json:"metrics"`
 }
 
 // brokerConfig turns on the login check for the console's own broker.
@@ -205,6 +211,7 @@ func serve(cfgPath string) {
 	defer closeMQTT()
 
 	brokerURL := ""
+	var ba *broker.Auth
 	if cfg.Broker.AuthListen != "" {
 		host, _, err := net.SplitHostPort(cfg.Broker.AuthListen)
 		if ip := net.ParseIP(host); err != nil || ip == nil || !ip.IsLoopback() {
@@ -213,7 +220,7 @@ func serve(cfgPath string) {
 		if cfg.MQTT.Username == "" || cfg.MQTT.PassFile == "" {
 			log.Fatal("broker.authListen needs mqtt.username and mqtt.passFile: they are the collector's login")
 		}
-		ba := &broker.Auth{St: st, Prefix: cmpOr(cfg.MQTT.Prefix, "tdoa"), CollectorUser: cfg.MQTT.Username,
+		ba = &broker.Auth{St: st, Prefix: cmpOr(cfg.MQTT.Prefix, "tdoa"), CollectorUser: cfg.MQTT.Username,
 			CollectorPass: func() string { b, _ := os.ReadFile(cfg.MQTT.PassFile); return strings.TrimSpace(string(b)) }}
 		ln, err := net.Listen("tcp", cfg.Broker.AuthListen)
 		if err != nil {
@@ -230,6 +237,23 @@ func serve(cfgPath string) {
 		AllowOrigins: cfg.AllowOrigins, Version: version, InsecureLocal: cfg.InsecureLocal, BrokerURL: brokerURL}, st, seal, eng, in, sm, ms, hub)
 	go srv.Housekeep(ctx)
 	sm.Resume()
+
+	if cfg.Metrics.Listen != "" {
+		host, _, err := net.SplitHostPort(cfg.Metrics.Listen)
+		if ip := net.ParseIP(host); err != nil || ip == nil || !ip.IsLoopback() {
+			log.Fatalf("metrics.listen must be a loopback address and port, not %q", cfg.Metrics.Listen)
+		}
+		ln, err := net.Listen("tcp", cfg.Metrics.Listen)
+		if err != nil {
+			log.Fatalf("listen %s: %v", cfg.Metrics.Listen, err)
+		}
+		mh := &metrics.Source{St: st, In: in, Eng: eng, Sim: sm, MQTT: ms, Broker: ba, Version: version, Started: time.Now()}
+		msrv := &http.Server{Handler: mh, ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second,
+			WriteTimeout: 30 * time.Second, MaxHeaderBytes: 8 << 10}
+		go msrv.Serve(ln)
+		defer msrv.Close()
+		log.Printf("metrics on http://%s/metrics (health only, no positions)", cfg.Metrics.Listen)
+	}
 
 	if n := st.CountAdmins(); n == 0 {
 		log.Printf("no admin account yet: run  tdoad user add <name> admin")

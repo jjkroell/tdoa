@@ -105,6 +105,8 @@ type Ingest struct {
 		sync.Mutex
 		Lines, Packets, Status, Rejected, Events, Late int64
 		LastReject                                     string
+		// RxPackets counts accepted packet lines per receiver id (for metrics).
+		RxPackets map[string]int64
 	}
 }
 
@@ -143,11 +145,29 @@ func (in *Ingest) Handle(source, topicID string, b []byte, sim bool) error {
 	}
 	switch l.T {
 	case "pkt":
-		return in.packet(source, &l, sim)
+		err := in.packet(source, &l, sim)
+		if err == nil {
+			in.countRx(l.ID)
+		}
+		return err
 	case "status":
 		return in.status(source, &l, b, sim)
 	}
 	return in.reject("unknown line type")
+}
+
+// countRx adds one accepted packet to a receiver's count. Ids are checked and
+// only enabled receivers get through the broker, so the map stays small; it is
+// capped anyway.
+func (in *Ingest) countRx(id string) {
+	in.Stats.Lock()
+	defer in.Stats.Unlock()
+	if in.Stats.RxPackets == nil {
+		in.Stats.RxPackets = map[string]int64{}
+	}
+	if _, ok := in.Stats.RxPackets[id]; ok || len(in.Stats.RxPackets) < 1000 {
+		in.Stats.RxPackets[id]++
+	}
 }
 
 func trunc(s string) string {

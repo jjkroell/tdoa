@@ -76,6 +76,7 @@ Build: `cd ~/tdoa-web && GOFLAGS=-mod=mod GOPROXY=off ~/.local/go/bin/go build -
 * Ingest checks every line: receiver id must match the MQTT topic, sane times, bounded sizes;
   `sim-` ids are reserved. The broker ACL lets each receiver write only its own topic.
 * No bulk-export endpoint exists.
+* The optional `/metrics` page (below) is loopback-only and carries health only, never positions.
 
 ## The broker (the console's own)
 `deploy/broker/` is Mosquitto with the mosquitto-go-auth plugin, the same build as Ridgeline's
@@ -102,3 +103,29 @@ networking, every listener on 127.0.0.1):
 
 Fallback: Ridgeline's mqtt2 broker also accepts the two receivers (publisher accounts, Ridgeline
 v0.30.0), with `tdoa-collector` reading `tdoa/#` there.
+
+## Health dashboards (Prometheus + Grafana, optional)
+
+`"metrics": {"listen": "127.0.0.1:18152"}` in `tdoad.json` turns on a Prometheus `/metrics`
+page on its own listener (`internal/metrics`). It must be a loopback address or tdoad refuses
+to start, and it has no login, so it carries **health only**: per receiver GPS lock, satellites,
+HDOP, crystal ppm, chip temperature, status age, calibration offset and spread, packets accepted,
+and the firmware's counters (PPS, CRC, untimed, dropped, unsent…); plus collector, broker-login
+and solver counters. Receivers are labelled by id only. No nodes, estimates, names, positions or
+times from the GPS. Add a field only from an explicit list in `metrics.go`; the test fails if
+anything that looks like a position appears.
+
+`deploy/monitoring/` runs Prometheus (127.0.0.1 only, 400 days of history) and Grafana with the
+**TDOA receivers** dashboard already loaded:
+
+    cd deploy/monitoring
+    cp env.example .env        # set GRAFANA_ADDR to a home-network address, never 0.0.0.0
+    mkdir -p "$DATA_DIR"/prometheus "$DATA_DIR"/grafana
+    umask 077; openssl rand -base64 24 > "$ADMIN_PASS_FILE"
+    docker compose up -d
+
+Grafana: login required (user `admin`, password from the file), no anonymous access, no
+sign-up, no snapshots or public dashboards, no update checks or other calls out. It is
+given Prometheus only, never the database. The dashboard's **Data** switch shows the simulated
+receivers instead of the real ones.
+
