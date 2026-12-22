@@ -9,7 +9,7 @@ Four boards are supported:
 | GPS pulse | GPIO41 via the GNSS connector, no mod | **one wire: TP14 -> J6 P0.29** (see below) | **GPS module wired by hand**: PPS -> D0 (see below) | GPS on the Grove socket **plus one PPS wire** -> GPIO16 (see below) |
 | timer | 80 MHz (12.5 ns a tick) | 16 MHz (62.5 ns a tick) | 80 MHz (12.5 ns a tick) | 80 MHz (12.5 ns a tick) |
 | output | USB, and Wi-Fi/MQTT | USB only: run `tools/forward.py` on a Pi at the site | USB, and Wi-Fi/MQTT | USB, and Wi-Fi/MQTT |
-| flash file | `tdoa-receiver-0.1.0-v4-full.bin` | `tdoa-receiver-0.1.1-l1.uf2` | `tdoa-receiver-0.1.0-xiao-s3-full.bin` | `tdoa-receiver-0.1.0-station-g2-full.bin` |
+| flash file | `tdoa-receiver-0.1.2-v4-full.bin` | `tdoa-receiver-0.1.1-l1.uf2` | `tdoa-receiver-0.1.2-xiao-s3-full.bin` | `tdoa-receiver-0.1.2-station-g2-full.bin` |
 
 **Status: the L1 version (0.1.1) has run on a real board (an L1 Lite, 20 Dec 2026): GPS lock, timing pulse
 accepted every second, every packet stamped at both header and end. The V4, XIAO and Station G2 versions have not run on a board yet; all build.**
@@ -19,11 +19,11 @@ accepted every second, every packet stamped at both header and end. The V4, XIAO
     ~/.platformio/penv/bin/pio run -e wio_l1   -t upload --upload-port /dev/ttyACM0
     ~/.platformio/penv/bin/pio run -e xiao_s3  -t upload --upload-port /dev/ttyACM0
     ~/.platformio/penv/bin/pio run -e station_g2 -t upload --upload-port /dev/ttyACM0
-XIAO: or write `tdoa-receiver-0.1.0-xiao-s3-full.bin` at address 0x0 the same way. If it will not take a flash,
+XIAO: or write `tdoa-receiver-0.1.2-xiao-s3-full.bin` at address 0x0 the same way. If it will not take a flash,
 hold BOOT while plugging in USB.
-G2: or write `tdoa-receiver-0.1.0-station-g2-full.bin` at address 0x0 the same way (hold the program button while
+G2: or write `tdoa-receiver-0.1.2-station-g2-full.bin` at address 0x0 the same way (hold the program button while
 plugging in if it will not connect).
-V4: or write `tdoa-receiver-0.1.0-v4-full.bin` at address 0x0 with any ESP32-S3 flasher (this erases saved settings).
+V4: or write `tdoa-receiver-0.1.2-v4-full.bin` at address 0x0 with any ESP32-S3 flasher (this erases saved settings).
 L1: or double-tap reset so a USB drive appears and copy `tdoa-receiver-0.1.1-l1.uf2` onto it. This replaces
 MeshCore; copy a MeshCore .uf2 back the same way to undo.
 Attach the LoRa antenna before powering up.
