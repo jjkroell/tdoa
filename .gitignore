@@ -15,3 +15,5 @@ __pycache__/
 *.pkl
 one-time-password-*
 .env
+console/tdoad.new
+console/tdoad.prev

@@ -163,6 +163,8 @@ type Sim struct {
 
 	mu      sync.Mutex
 	cancel  context.CancelFunc
+	done    chan struct{}  // closed when the running loop has returned
+	inAir   sync.WaitGroup // packet lines still on their simulated network delay
 	nodes   []*Node
 	started time.Time
 	sent    int64
@@ -212,19 +214,25 @@ func (s *Sim) Start(nodes int) {
 		}
 	}
 	s.st.SetSetting("sim.running", "1")
+	done := make(chan struct{})
+	s.done = done
 	s.mu.Unlock()
-	go s.run(ctx, r)
+	go func() { defer close(done); s.run(ctx, r) }()
 }
 
-// Stop halts traffic (data stays until purged).
+// Stop halts traffic (data stays until purged). It returns once the loop has
+// handed over its last line, so a purge after it cannot miss one.
 func (s *Sim) Stop() {
 	s.mu.Lock()
-	defer s.mu.Unlock()
-	if s.cancel != nil {
-		s.cancel()
-		s.cancel = nil
-	}
+	cancel, done := s.cancel, s.done
+	s.cancel, s.done = nil, nil
 	s.st.SetSetting("sim.running", "0")
+	s.mu.Unlock()
+	if cancel != nil {
+		cancel()
+		<-done
+		s.inAir.Wait()
+	}
 }
 
 // Halt stops traffic for a shutdown but leaves it marked running, so the
@@ -234,7 +242,7 @@ func (s *Sim) Halt() {
 	defer s.mu.Unlock()
 	if s.cancel != nil {
 		s.cancel()
-		s.cancel = nil
+		s.cancel, s.done = nil, nil
 	}
 }
 
@@ -292,9 +300,9 @@ func (s *Sim) run(ctx context.Context, r *mrand.Rand) {
 			for _, n := range nodes {
 				if now.After(n.nextAdv) {
 					n.nextAdv = now.Add(time.Duration(60+r.Intn(120)) * time.Second)
-					s.transmit(n, r, true)
+					s.transmit(ctx, n, r, true)
 				} else if n.Repeater && r.Float64() < n.Rate/300 { // per 200 ms tick
-					s.transmit(n, r, false)
+					s.transmit(ctx, n, r, false)
 				}
 			}
 			if !refsMarked && now.Sub(s.started) > 8*time.Second {
@@ -319,7 +327,7 @@ func (s *Sim) statusLine(st site, r *mrand.Rand) {
 
 // transmit makes one RF transmission by n and delivers it to each receiver
 // that would hear it.
-func (s *Sim) transmit(n *Node, r *mrand.Rand, advert bool) {
+func (s *Sim) transmit(ctx context.Context, n *Node, r *mrand.Rand, advert bool) {
 	var raw []byte
 	if advert {
 		raw = append([]byte{0x04<<2 | 0x01, 0x00}, n.Pub...)
@@ -383,9 +391,14 @@ func (s *Sim) transmit(n *Node, r *mrand.Rand, advert bool) {
 			st.id, te/1e9, te%1e9, th/1e9, th%1e9, r.NormFloat64()*800, snr, -60-d/1000, 8+r.Float64()*10, rawHex)
 		delay := time.Duration(30+r.Intn(1500)) * time.Millisecond // network
 		id := st.id
+		s.inAir.Add(1)
 		go func() {
-			time.Sleep(delay)
-			s.in.Handle("sim", id, []byte(line), true)
+			defer s.inAir.Done()
+			select {
+			case <-time.After(delay):
+				s.in.Handle("sim", id, []byte(line), true)
+			case <-ctx.Done(): // stopped: the line is never delivered
+			}
 		}()
 	}
 	s.mu.Lock()

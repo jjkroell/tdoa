@@ -70,9 +70,9 @@ item. Order is rough priority.
    reached by receivers as `wss://` through the Cloudflare tunnel). Every login and topic is checked
    by tdoad on a loopback-only port (`internal/broker`). Only receivers an admin added in the console
    can connect; each may publish only `tdoa/<id>/packets` and `tdoa/<id>/status`, never read; the
-   console's collector only reads. Revoking a login stops publishing within 30 s. *Status: built and
-   tested end to end on a scratch instance; going live once the public hostname exists. Until then
-   receivers use Ridgeline's broker (publisher accounts, Ridgeline v0.30.0), which stays as a fallback.*
+   console's collector only reads. Revoking a login stops publishing within 30 s. *Status: live since
+   21 Dec 2026 (`wss://mqtt6.ve7kod.ca/mqtt`); both L1 receivers use it. Ridgeline's broker
+   (publisher accounts, Ridgeline v0.30.0) stays as a fallback.*
 2. **Admin approval for new receivers.** With item 1 a receiver the console doesn't know cannot
    connect at all, so adding it in the console *is* the approval. Still to do: a "pending" state for
    receivers people add themselves (item 3), kept out of solves until an admin approves them.
@@ -84,9 +84,15 @@ item. Order is rough priority.
    the receiver starts its own Wi-Fi hotspot with a small form for Wi-Fi and broker details.
    Secrets stay write-only (never shown back). The L1 has no Wi-Fi and keeps using `forward.py`
    on a small computer such as a Pi Zero 2 W; that needs a one-command installer. *Status: not built.*
-5. **Bench test with two receivers side by side** (a second L1 is flashed). Settles which SX1262
-   edge carries the ~40 µs steps seen between the header and end stamps, and how well two
-   receivers agree. *Status: hardware ready, test not run.*
+5. **Bench test with two receivers side by side.** *Status: first run done 21 Dec 2026 (two L1s
+   13 m apart, 4.7 h, 1,964 shared packets; summary on `console/site/notes.html#bench-two-l1`).*
+   They agree to −0.2 µs on average, about 2 µs (robust) per packet, never more than 11 µs; no
+   25–40 µs lump. The error is set per packet by the radio (header and end stamps share it;
+   neighbouring packets don't), so it averages away. No ~40 µs steps between header and end:
+   instead, in 4–5% of packets one receiver's header-to-end interval jumps by ±9.0 µs (header
+   ~4.5 µs one way, end ~4.5 µs the other), independently in each receiver. Stamping the midpoint
+   of the two should cancel that, but only trims the overall spread (SD 3.5 → 3.3 µs). Still open: an
+   overnight run for temperature (the outdoor unit hints at ~0.5 µs drift over 10 °C).
 6. **Run the untested builds on real boards:** Heltec V4, XIAO ESP32-S3, Station G2.
 7. **More reference nodes.** Ten real references are marked; each needs at least two receivers
    that hear it before it calibrates anything.
