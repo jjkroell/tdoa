@@ -336,7 +336,6 @@
     const svg = s("svg", { viewBox: "0 0 18 18", class: "rx-icon " + cls }, s("path", { class: "d", d: "M9 1.5 16.5 9 9 16.5 1.5 9z" }));
     return L.divIcon({ html: svg, className: "", iconSize: [18, 18], iconAnchor: [9, 9] });
   }
-  function divText(cls, text) { return h("div", { class: cls }, text); }
 
   function drawReceivers() {
     const g = layerGroups.receivers; g.clearLayers();
@@ -347,7 +346,6 @@
         h("div", { class: "tt-sub" }, `${r.locked ? "GPS locked" : "NO LOCK"} · ${r.sats} sats · ${fmt.ago(r.lastSeen)}`)), { direction: "top", offset: [0, -8] });
       m.on("click", (e) => { L.DomEvent.stopPropagation(e); openReceiver(r.id); });
       g.addLayer(m);
-      g.addLayer(L.marker([r.lat, r.lon], { icon: L.divIcon({ html: divText("rx-label", r.name || r.id), className: "", iconSize: [0, 0], iconAnchor: [-12, 6] }), interactive: false, keyboard: false }));
     }
   }
 
