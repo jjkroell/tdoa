@@ -1023,11 +1023,12 @@
       h("p", { class: "muted" }, "Ten receivers on summits and high spots (Strait of Georgia and Lower Mainland) and 24 invented nodes, run through the same ingest, grouping, calibration and solver as real data. Receivers get random hidden delays (±3 µs), 1.5 µs timing noise, and 7% of stamps land 25–35 µs late, like the field data. Sim data never mixes with live data; switch with the Live / Simulation toggle."),
       h("div", { class: "toolbar" },
         sim.running ? h("button", { class: "btn", onclick: () => simAct("stop") }, "Stop") : h("button", { class: "btn primary", onclick: () => simAct("start") }, "Start"),
+        h("button", { class: "btn", onclick: () => confirmDialog("Restart the simulation from scratch?", "All simulated data is deleted and new nodes are invented in new places, then it starts again, so you can watch the picture build. Live data is not touched.", () => simAct("restart")) }, "Restart fresh"),
         h("button", { class: "btn danger", disabled: !sim.hasData, onclick: () => confirmDialog("Delete all simulated data?", "Receivers, nodes and events made by the simulator are removed. Live data is not touched.", () => simAct("purge")) }, "Delete sim data"),
         h("span", { class: "muted" }, sim.running ? `running since ${fmt.dt(sim.since)}, ${fmt.n(sim.sent)} transmissions` : "stopped")));
     left.append(simCard);
     async function simAct(a) {
-      try { await api("/api/sim/" + a, { method: "POST", body: {} }); toast("Simulator: " + a); if (a === "start" && !state.sim) setMode(true); pageAdmin(); }
+      try { await api("/api/sim/" + a, { method: "POST", body: {} }); toast({ start: "Simulator started", stop: "Simulator stopped", purge: "Sim data deleted", restart: "Simulator restarted: new nodes, empty map" }[a] || "Simulator: " + a); if ((a === "start" || a === "restart") && !state.sim) setMode(true); pageAdmin(); }
       catch (e) { toast(e.message, true); }
     }
 

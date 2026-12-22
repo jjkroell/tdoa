@@ -97,6 +97,7 @@ type Ingest struct {
 	OnLive    func(Live)
 
 	mu      sync.Mutex
+	saveMu  sync.Mutex // held while saving; DropSim takes it so no save is half done
 	pending map[[32]byte][]*group
 	saved   map[[32]byte][]recent
 
@@ -296,6 +297,8 @@ func (in *Ingest) Flush(force bool) {
 	}
 	in.mu.Unlock()
 
+	in.saveMu.Lock()
+	defer in.saveMu.Unlock()
 	for _, g := range ready {
 		id, err := in.save(g)
 		if err != nil {
@@ -354,6 +357,43 @@ func (in *Ingest) save(g *group) (int64, error) {
 		"type": meshcore.PayloadName(ev.PayloadType), "nRx": len(g.arr), "arrivals": arr,
 	}})
 	return id, nil
+}
+
+// DropSim forgets simulated transmissions still waiting to be saved, and the
+// recent ones a late arrival could still join. Call it after the simulator has
+// stopped and before sim data is deleted, so nothing lands after the delete.
+// It waits for a save already under way.
+func (in *Ingest) DropSim() {
+	in.saveMu.Lock()
+	defer in.saveMu.Unlock()
+	in.mu.Lock()
+	defer in.mu.Unlock()
+	for h, gs := range in.pending {
+		keep := gs[:0]
+		for _, g := range gs {
+			if !g.sim {
+				keep = append(keep, g)
+			}
+		}
+		if len(keep) == 0 {
+			delete(in.pending, h)
+		} else {
+			in.pending[h] = keep
+		}
+	}
+	for h, rs := range in.saved {
+		keep := rs[:0]
+		for _, r := range rs {
+			if !r.sim {
+				keep = append(keep, r)
+			}
+		}
+		if len(keep) == 0 {
+			delete(in.saved, h)
+		} else {
+			in.saved[h] = keep
+		}
+	}
 }
 
 // Pending reports how many transmissions are waiting to be saved.

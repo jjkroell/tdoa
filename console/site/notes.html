@@ -47,7 +47,8 @@
         to watch the picture build?</p>
       <div class="banner"><strong>Short answer:</strong> it carries on; it is not a loop. <em>Stop</em> pauses it and
         <em>Start</em> picks up with the same nodes. To watch the picture build from nothing, an admin chooses
-        <em>Delete sim data</em> and then <em>Start</em>: that invents a new set of nodes in new places.</div>
+        <em>Restart fresh</em>: that deletes the simulated data, invents a new set of nodes in new places and
+        starts again.</div>
 
       <details class="sub" open id="sim-how">
         <summary><h3>What it does</h3></summary>
@@ -78,15 +79,17 @@
         <summary><h3>Watching the picture build</h3></summary>
         <div class="body">
           <ol>
-            <li>Admin page, Simulator: <em>Delete sim data</em> (stops it and clears everything it made).</li>
-            <li><em>Start</em>. The console switches to sim mode.</li>
+            <li>Admin page, Simulator: <em>Restart fresh</em>. It clears everything the simulator made (live data is
+              not touched), invents new nodes and starts. The console switches to sim mode.</li>
             <li>Within a minute, packets start arriving and the first rough estimates appear.</li>
             <li>The references are marked after a few seconds. Each receiver's hidden delay is measured
               automatically once it has heard 50 reference packets, and after that the spots tighten.</li>
             <li>Over the next 10–30 minutes, each node's heat narrows towards its purple cross as transmissions pile
               up. A node's estimate uses its latest 250 transmissions.</li>
           </ol>
-          <p>Start, Stop and Delete are admin-only. Anyone signed in to the console sees the result.</p>
+          <p>The other buttons: <em>Stop</em> pauses, <em>Start</em> carries on with the same nodes, and
+            <em>Delete sim data</em> clears everything without starting again.</p>
+          <p>Restart, Start, Stop and Delete are admin-only. Anyone signed in to the console sees the result.</p>
         </div>
       </details>
     </div>

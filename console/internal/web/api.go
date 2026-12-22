@@ -787,14 +787,19 @@ func (s *Server) handleSimAction(w http.ResponseWriter, r *http.Request) {
 		s.sim.Start(16)
 	case "stop":
 		s.sim.Stop()
-	case "purge":
+	case "purge", "restart":
+		// restart = purge, then start with newly invented nodes: the picture builds from nothing
 		s.sim.Stop()
+		s.in.DropSim()
 		if err := s.st.PurgeSim(); err != nil {
 			serverErr(w, err)
 			return
 		}
 		s.sim.Forget()
 		s.eng.InvalidateAll()
+		if r.PathValue("action") == "restart" {
+			s.sim.Start(16)
+		}
 	default:
 		jsonErr(w, http.StatusNotFound, "unknown action")
 		return
