@@ -24,6 +24,7 @@ import (
 	"regexp"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"tdoaweb/internal/store"
@@ -47,6 +48,9 @@ type Auth struct {
 
 	mu    sync.Mutex
 	fails map[string][]time.Time // recent failed logins per username
+
+	// Counters for metrics.
+	LoginsOK, LoginsRefused, TopicsDenied atomic.Int64
 }
 
 // Hash is what is stored for a receiver password.
@@ -124,16 +128,19 @@ func (a *Auth) user(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if q.Username == "" || q.Password == "" || a.tooMany(q.Username) {
+		a.LoginsRefused.Add(1)
 		write(w, false, "refused")
 		return
 	}
 	if q.Username == a.CollectorUser {
 		want := a.CollectorPass()
 		if want != "" && subtle.ConstantTimeCompare([]byte(q.Password), []byte(want)) == 1 {
+			a.LoginsOK.Add(1)
 			write(w, true, "")
 			return
 		}
 		a.failed(q.Username)
+		a.LoginsRefused.Add(1)
 		log.Printf("broker: collector login refused (client %q)", q.ClientID)
 		write(w, false, "refused")
 		return
@@ -141,11 +148,13 @@ func (a *Auth) user(w http.ResponseWriter, r *http.Request) {
 	if IDRe.MatchString(q.Username) && !strings.HasPrefix(q.Username, "sim-") {
 		if h, ok := a.St.ReceiverLoginHash(q.Username); ok && subtle.ConstantTimeCompare(Hash(q.Password), h) == 1 {
 			a.St.TouchReceiverAuth(q.Username)
+			a.LoginsOK.Add(1)
 			write(w, true, "")
 			return
 		}
 	}
 	a.failed(q.Username)
+	a.LoginsRefused.Add(1)
 	log.Printf("broker: login refused for %q (client %q)", q.Username, q.ClientID)
 	write(w, false, "refused")
 }
@@ -156,6 +165,7 @@ func (a *Auth) acl(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if allowed, why := a.Allowed(q.Username, q.Topic, q.Acc); !allowed {
+		a.TopicsDenied.Add(1)
 		log.Printf("broker: %s denied %q (acc %d): %s", q.Username, q.Topic, q.Acc, why)
 		write(w, false, why)
 		return

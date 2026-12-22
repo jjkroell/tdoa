@@ -17,3 +17,4 @@ one-time-password-*
 .env
 console/tdoad.new
 console/tdoad.prev
+console/deploy/monitoring/.env

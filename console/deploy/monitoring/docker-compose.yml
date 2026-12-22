@@ -1,0 +1,75 @@
+# Receiver and collector health for the TDOA console: Prometheus + Grafana.
+# Start: cp env.example .env, edit it, then  docker compose up -d
+#
+# Both use host networking so Prometheus can reach tdoad's loopback-only
+# /metrics page. Prometheus listens on 127.0.0.1 only. Grafana listens only on
+# the address in .env (a home-network address, never 0.0.0.0) and needs a login.
+# The metrics carry health only (lock, satellites, clock, counters): no node,
+# no estimate and no receiver position. Grafana is never given the database.
+services:
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    container_name: tdoa-prometheus
+    network_mode: host
+    restart: unless-stopped
+    user: "${RUN_UID:?set RUN_UID in .env}:${RUN_GID:?set RUN_GID in .env}"
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=400d
+      - --web.listen-address=127.0.0.1:${PROM_PORT:-18190}
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ${DATA_DIR:?set DATA_DIR in .env}/prometheus:/prometheus
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+  grafana:
+    image: grafana/grafana:13.4.0
+    container_name: tdoa-grafana
+    network_mode: host
+    restart: unless-stopped
+    user: "${RUN_UID}:${RUN_GID}"
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    depends_on: [prometheus]
+    environment:
+      GF_SERVER_HTTP_ADDR: ${GRAFANA_ADDR:?set GRAFANA_ADDR in .env}
+      GF_SERVER_HTTP_PORT: ${GRAFANA_PORT:-3000}
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD__FILE: /run/tdoa/grafana-admin.pass
+      GF_SECURITY_DISABLE_GRAVATAR: "true"
+      GF_SECURITY_COOKIE_SAMESITE: strict
+      GF_SECURITY_CONTENT_SECURITY_POLICY: "true"
+      GF_SECURITY_X_CONTENT_TYPE_OPTIONS: "true"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_AUTH_BASIC_ENABLED: "false"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_USERS_ALLOW_ORG_CREATE: "false"
+      GF_SNAPSHOTS_ENABLED: "false"
+      GF_SNAPSHOTS_EXTERNAL_ENABLED: "false"
+      GF_PUBLIC_DASHBOARDS_ENABLED: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_ANALYTICS_FEEDBACK_LINKS_ENABLED: "false"
+      GF_NEWS_NEWS_FEED_ENABLED: "false"
+      GF_PLUGINS_PLUGIN_ADMIN_ENABLED: "false"
+      GF_LOG_MODE: console
+      GF_PATHS_DATA: /var/lib/grafana
+      PROM_URL: http://127.0.0.1:${PROM_PORT:-18190}
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana-dashboards:ro
+      - ${DATA_DIR}/grafana:/var/lib/grafana
+      - ${ADMIN_PASS_FILE:?set ADMIN_PASS_FILE in .env}:/run/tdoa/grafana-admin.pass:ro
+    tmpfs:
+      - /tmp
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }

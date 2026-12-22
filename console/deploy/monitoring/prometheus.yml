@@ -1,0 +1,9 @@
+# Scrapes tdoad's loopback-only /metrics page (set "metrics": {"listen": "127.0.0.1:18152"}
+# in tdoad.json). Receivers report status every 30 s, so a 30 s scrape misses nothing.
+global:
+  scrape_interval: 30s
+  scrape_timeout: 10s
+scrape_configs:
+  - job_name: tdoad
+    static_configs:
+      - targets: ["127.0.0.1:18152"]

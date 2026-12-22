@@ -1,0 +1,1207 @@
+{
+ "uid": "tdoa-receivers",
+ "title": "TDOA receivers",
+ "tags": [
+  "tdoa"
+ ],
+ "timezone": "browser",
+ "schemaVersion": 39,
+ "version": 1,
+ "editable": false,
+ "refresh": "30s",
+ "time": {
+  "from": "now-24h",
+  "to": "now"
+ },
+ "panels": [
+  {
+   "id": 1,
+   "type": "row",
+   "title": "Right now",
+   "collapsed": false,
+   "gridPos": {
+    "x": 0,
+    "y": 0,
+    "w": 24,
+    "h": 1
+   },
+   "panels": []
+  },
+  {
+   "id": 2,
+   "type": "stat",
+   "title": "GPS lock",
+   "description": "Whether each receiver's clock is locked to GPS, from its last status report.",
+   "gridPos": {
+    "x": 0,
+    "y": 1,
+    "w": 4,
+    "h": 5
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "tdoa-prom"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "tdoa_receiver_gps_locked{receiver=~\"$receiver\",sim=\"$sim\"}",
+     "legendFormat": "{{receiver}}",
+     "instant": true
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "mappings": [
+      {
+       "type": "value",
+       "options": {
+        "0": {
+         "text": "NOT LOCKED",
+         "color": "red"
+        },
+        "1": {
+         "text": "Locked",
+         "color": "green"
+        }
+       }
+      }
+     ],
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "red",
+        "value": null
+       },
+       {
+        "color": "green",
+        "value": 1
+       }
+      ]
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value_and_name",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    },
+    "justifyMode": "center"
+   }
+  },
+  {
+   "id": 3,
+   "type": "stat",
+   "title": "Satellites",
+   "description": "Satellites in use. Under 6 is weak.",
+   "gridPos": {
+    "x": 4,
+    "y": 1,
+    "w": 4,
+    "h": 5
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "tdoa-prom"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "tdoa_receiver_gps_sats{receiver=~\"$receiver\",sim=\"$sim\"}",
+     "legendFormat": "{{receiver}}",
+     "instant": true
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "mappings": [],
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "red",
+        "value": null
+       },
+       {
+        "color": "orange",
+        "value": 6
+       },
+       {
+        "color": "green",
+        "value": 10
+       }
+      ]
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value_and_name",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    },
+    "justifyMode": "center"
+   }
+  },
+  {
+   "id": 4,
+   "type": "stat",
+   "title": "Last status",
+   "description": "Seconds since the receiver last reported. It reports every 30 s.",
+   "gridPos": {
+    "x": 8,
+    "y": 1,
+    "w": 4,
+    "h": 5
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "tdoa-prom"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "tdoa_receiver_status_age_seconds{receiver=~\"$receiver\",sim=\"$sim\"}",
+     "legendFormat": "{{receiver}}",
+     "instant": true
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s",
+     "mappings": [],
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       },
+       {
+        "color": "orange",
+        "value": 90
+       },
+       {
+        "color": "red",
+        "value": 180
+       }
+      ]
+     },
+     "decimals": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value_and_name",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    },
+    "justifyMode": "center"
+   }
+  },
+  {
+   "id": 5,
+   "type": "stat",
+   "title": "Crystal",
+   "description": "How far the receiver's crystal runs from GPS time, in parts per million.",
+   "gridPos": {
+    "x": 12,
+    "y": 1,
+    "w": 4,
+    "h": 5
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "tdoa-prom"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "tdoa_receiver_clock_ppm{receiver=~\"$receiver\",sim=\"$sim\"}",
+     "legendFormat": "{{receiver}}",
+     "instant": true
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "ppm",
+     "mappings": [],
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "text",
+        "value": null
+       }
+      ]
+     },
+     "decimals": 2
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "none",
+    "graphMode": "none",
+    "textMode": "value_and_name",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    },
+    "justifyMode": "center"
+   }
+  },
+  {
+   "id": 6,
+   "type": "stat",
+   "title": "Chip temperature",
+   "description": "",
+   "gridPos": {
+    "x": 16,
+    "y": 1,
+    "w": 4,
+    "h": 5
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "tdoa-prom"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "tdoa_receiver_chip_celsius{receiver=~\"$receiver\",sim=\"$sim\"}",
+     "legendFormat": "{{receiver}}",
+     "instant": true
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "celsius",
+     "mappings": [],
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "text",
+        "value": null
+       }
+      ]
+     },
+     "decimals": 1
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "none",
+    "graphMode": "none",
+    "textMode": "value_and_name",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    },
+    "justifyMode": "center"
+   }
+  },
+  {
+   "id": 7,
+   "type": "stat",
+   "title": "Collector",
+   "description": "Whether the console's collector is connected to the broker.",
+   "gridPos": {
+    "x": 20,
+    "y": 1,
+    "w": 4,
+    "h": 5
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "tdoa-prom"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "tdoa_mqtt_connected",
+     "legendFormat": "broker link",
+     "instant": true
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "mappings": [
+      {
+       "type": "value",
+       "options": {
+        "0": {
+         "text": "DISCONNECTED",
+         "color": "red"
+        },
+        "1": {
+         "text": "Connected",
+         "color": "green"
+        }
+       }
+      }
+     ],
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "red",
+        "value": null
+       },
+       {
+        "color": "green",
+        "value": 1
+       }
+      ]
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value_and_name",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    },
+    "justifyMode": "center"
+   }
+  },
+  {
+   "id": 8,
+   "type": "row",
+   "title": "GPS",
+   "collapsed": false,
+   "gridPos": {
+    "x": 0,
+    "y": 6,
+    "w": 24,
+    "h": 1
+   },
+   "panels": []
+  },
+  {
+   "id": 9,
+   "type": "timeseries",
+   "title": "Satellites in use",
+   "description": "",
+   "gridPos": {
+    "x": 0,
+    "y": 7,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "tdoa-prom"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "tdoa_receiver_gps_sats{receiver=~\"$receiver\",sim=\"$sim\"}",
+     "legendFormat": "{{receiver}}"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "custom": {
+      "lineWidth": 2,
+      "fillOpacity": 0,
+      "showPoints": "never",
+      "spanNulls": 90000
+     },
+     "decimals": 0,
+     "min": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "none"
+    }
+   }
+  },
+  {
+   "id": 10,
+   "type": "state-timeline",
+   "title": "GPS lock",
+   "description": "1 = locked. A drop to 0 means the receiver's timing can't be trusted.",
+   "gridPos": {
+    "x": 12,
+    "y": 7,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "tdoa-prom"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "tdoa_receiver_gps_locked{receiver=~\"$receiver\",sim=\"$sim\"}",
+     "legendFormat": "{{receiver}}"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "custom": {
+      "lineWidth": 2,
+      "fillOpacity": 0,
+      "showPoints": "never",
+      "spanNulls": 90000
+     },
+     "decimals": 0,
+     "min": 0,
+     "mappings": [
+      {
+       "type": "value",
+       "options": {
+        "0": {
+         "text": "not locked",
+         "color": "red"
+        },
+        "1": {
+         "text": "locked",
+         "color": "green"
+        }
+       }
+      }
+     ],
+     "color": {
+      "mode": "thresholds"
+     },
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "red",
+        "value": null
+       },
+       {
+        "color": "green",
+        "value": 1
+       }
+      ]
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "showValue": "never",
+    "mergeValues": true,
+    "rowHeight": 0.8,
+    "legend": {
+     "showLegend": false
+    }
+   }
+  },
+  {
+   "id": 11,
+   "type": "timeseries",
+   "title": "HDOP (lower is better)",
+   "description": "",
+   "gridPos": {
+    "x": 0,
+    "y": 15,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "tdoa-prom"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "tdoa_receiver_gps_hdop{receiver=~\"$receiver\",sim=\"$sim\"}",
+     "legendFormat": "{{receiver}}"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "custom": {
+      "lineWidth": 2,
+      "fillOpacity": 0,
+      "showPoints": "never",
+      "spanNulls": 90000
+     },
+     "decimals": 2,
+     "min": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "none"
+    }
+   }
+  },
+  {
+   "id": 12,
+   "type": "timeseries",
+   "title": "Bad PPS pulses per hour",
+   "description": "PPS pulses the receiver rejected as out of step. Should be 0.",
+   "gridPos": {
+    "x": 12,
+    "y": 15,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "tdoa-prom"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "increase(tdoa_receiver_pps_bad_total{receiver=~\"$receiver\",sim=\"$sim\"}[1h])",
+     "legendFormat": "{{receiver}}"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "custom": {
+      "lineWidth": 2,
+      "fillOpacity": 0,
+      "showPoints": "never",
+      "spanNulls": 90000
+     },
+     "decimals": 0,
+     "min": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "none"
+    }
+   }
+  },
+  {
+   "id": 13,
+   "type": "row",
+   "title": "Clock and temperature",
+   "collapsed": false,
+   "gridPos": {
+    "x": 0,
+    "y": 23,
+    "w": 24,
+    "h": 1
+   },
+   "panels": []
+  },
+  {
+   "id": 14,
+   "type": "timeseries",
+   "title": "Crystal error",
+   "description": "",
+   "gridPos": {
+    "x": 0,
+    "y": 24,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "tdoa-prom"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "tdoa_receiver_clock_ppm{receiver=~\"$receiver\",sim=\"$sim\"}",
+     "legendFormat": "{{receiver}}"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "ppm",
+     "custom": {
+      "lineWidth": 2,
+      "fillOpacity": 0,
+      "showPoints": "never",
+      "spanNulls": 90000
+     },
+     "decimals": 2
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "none"
+    }
+   }
+  },
+  {
+   "id": 15,
+   "type": "timeseries",
+   "title": "Chip temperature",
+   "description": "",
+   "gridPos": {
+    "x": 12,
+    "y": 24,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "tdoa-prom"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "tdoa_receiver_chip_celsius{receiver=~\"$receiver\",sim=\"$sim\"}",
+     "legendFormat": "{{receiver}}"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "celsius",
+     "custom": {
+      "lineWidth": 2,
+      "fillOpacity": 0,
+      "showPoints": "never",
+      "spanNulls": 90000
+     },
+     "decimals": 1
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "none"
+    }
+   }
+  },
+  {
+   "id": 16,
+   "type": "row",
+   "title": "Radio",
+   "collapsed": false,
+   "gridPos": {
+    "x": 0,
+    "y": 32,
+    "w": 24,
+    "h": 1
+   },
+   "panels": []
+  },
+  {
+   "id": 17,
+   "type": "timeseries",
+   "title": "Packets per minute (to the console)",
+   "description": "Packet lines the console accepted from each receiver.",
+   "gridPos": {
+    "x": 0,
+    "y": 33,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "tdoa-prom"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "rate(tdoa_receiver_packets_total{receiver=~\"$receiver\",sim=\"$sim\"}[5m])*60",
+     "legendFormat": "{{receiver}}"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "custom": {
+      "lineWidth": 2,
+      "fillOpacity": 0,
+      "showPoints": "never",
+      "spanNulls": 90000
+     },
+     "decimals": 1,
+     "min": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "none"
+    }
+   }
+  },
+  {
+   "id": 18,
+   "type": "timeseries",
+   "title": "CRC errors per hour",
+   "description": "Packets the radio heard but could not decode.",
+   "gridPos": {
+    "x": 12,
+    "y": 33,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "tdoa-prom"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "increase(tdoa_receiver_crc_errors_total{receiver=~\"$receiver\",sim=\"$sim\"}[1h])",
+     "legendFormat": "{{receiver}}"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "custom": {
+      "lineWidth": 2,
+      "fillOpacity": 0,
+      "showPoints": "never",
+      "spanNulls": 90000
+     },
+     "decimals": 0,
+     "min": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "none"
+    }
+   }
+  },
+  {
+   "id": 19,
+   "type": "timeseries",
+   "title": "Untimed or dropped packets per hour",
+   "description": "",
+   "gridPos": {
+    "x": 0,
+    "y": 41,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "tdoa-prom"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "increase(tdoa_receiver_untimed_total{receiver=~\"$receiver\",sim=\"$sim\"}[1h])",
+     "legendFormat": "{{receiver}} untimed"
+    },
+    {
+     "refId": "B",
+     "expr": "increase(tdoa_receiver_dropped_total{receiver=~\"$receiver\",sim=\"$sim\"}[1h])",
+     "legendFormat": "{{receiver}} dropped"
+    },
+    {
+     "refId": "C",
+     "expr": "increase(tdoa_receiver_no_edge_total{receiver=~\"$receiver\",sim=\"$sim\"}[1h])",
+     "legendFormat": "{{receiver}} no edge"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "custom": {
+      "lineWidth": 2,
+      "fillOpacity": 0,
+      "showPoints": "never",
+      "spanNulls": 90000
+     },
+     "decimals": 0,
+     "min": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "none"
+    }
+   }
+  },
+  {
+   "id": 20,
+   "type": "timeseries",
+   "title": "Lines not sent by the receiver",
+   "description": "Lines the receiver could not send since it started (network or broker trouble).",
+   "gridPos": {
+    "x": 12,
+    "y": 41,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "tdoa-prom"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "tdoa_receiver_unsent{receiver=~\"$receiver\",sim=\"$sim\"}",
+     "legendFormat": "{{receiver}}"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "custom": {
+      "lineWidth": 2,
+      "fillOpacity": 0,
+      "showPoints": "never",
+      "spanNulls": 90000
+     },
+     "decimals": 0,
+     "min": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "none"
+    }
+   }
+  },
+  {
+   "id": 21,
+   "type": "row",
+   "title": "Console",
+   "collapsed": false,
+   "gridPos": {
+    "x": 0,
+    "y": 49,
+    "w": 24,
+    "h": 1
+   },
+   "panels": []
+  },
+  {
+   "id": 22,
+   "type": "timeseries",
+   "title": "Lines per minute",
+   "description": "All lines, live and simulated.",
+   "gridPos": {
+    "x": 0,
+    "y": 50,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "tdoa-prom"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "rate(tdoa_ingest_lines_total[5m])*60",
+     "legendFormat": "handled"
+    },
+    {
+     "refId": "B",
+     "expr": "rate(tdoa_ingest_rejected_total[5m])*60",
+     "legendFormat": "refused"
+    },
+    {
+     "refId": "C",
+     "expr": "rate(tdoa_ingest_late_total[5m])*60",
+     "legendFormat": "late"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "custom": {
+      "lineWidth": 2,
+      "fillOpacity": 0,
+      "showPoints": "never",
+      "spanNulls": 90000
+     },
+     "decimals": 1,
+     "min": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "none"
+    }
+   }
+  },
+  {
+   "id": 23,
+   "type": "timeseries",
+   "title": "Broker logins per hour",
+   "description": "",
+   "gridPos": {
+    "x": 12,
+    "y": 50,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "tdoa-prom"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "increase(tdoa_broker_logins_total{result=\"ok\"}[1h])",
+     "legendFormat": "accepted"
+    },
+    {
+     "refId": "B",
+     "expr": "increase(tdoa_broker_logins_total{result=\"refused\"}[1h])",
+     "legendFormat": "refused"
+    },
+    {
+     "refId": "C",
+     "expr": "increase(tdoa_broker_topics_denied_total[1h])",
+     "legendFormat": "topic denied"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "custom": {
+      "lineWidth": 2,
+      "fillOpacity": 0,
+      "showPoints": "never",
+      "spanNulls": 90000
+     },
+     "decimals": 0,
+     "min": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "none"
+    }
+   }
+  },
+  {
+   "id": 24,
+   "type": "timeseries",
+   "title": "Solver pass time",
+   "description": "",
+   "gridPos": {
+    "x": 0,
+    "y": 58,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "tdoa-prom"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "tdoa_engine_last_pass_seconds",
+     "legendFormat": "last pass"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "s",
+     "custom": {
+      "lineWidth": 2,
+      "fillOpacity": 0,
+      "showPoints": "never",
+      "spanNulls": 90000
+     },
+     "decimals": 2,
+     "min": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "none"
+    }
+   }
+  },
+  {
+   "id": 25,
+   "type": "timeseries",
+   "title": "Transmissions waiting to be saved",
+   "description": "",
+   "gridPos": {
+    "x": 12,
+    "y": 58,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "tdoa-prom"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "tdoa_ingest_pending",
+     "legendFormat": "pending"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "custom": {
+      "lineWidth": 2,
+      "fillOpacity": 0,
+      "showPoints": "never",
+      "spanNulls": 90000
+     },
+     "decimals": 0,
+     "min": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "none"
+    }
+   }
+  }
+ ],
+ "templating": {
+  "list": [
+   {
+    "name": "sim",
+    "label": "Data",
+    "type": "custom",
+    "query": "false,true",
+    "current": {
+     "text": "false",
+     "value": "false"
+    },
+    "options": [
+     {
+      "text": "false",
+      "value": "false",
+      "selected": true
+     },
+     {
+      "text": "true",
+      "value": "true",
+      "selected": false
+     }
+    ],
+    "description": "false = real receivers, true = simulated ones"
+   },
+   {
+    "name": "receiver",
+    "label": "Receiver",
+    "type": "query",
+    "datasource": {
+     "type": "prometheus",
+     "uid": "tdoa-prom"
+    },
+    "query": {
+     "query": "label_values(tdoa_receiver_enabled{sim=\"$sim\"}, receiver)",
+     "refId": "rx"
+    },
+    "refresh": 2,
+    "multi": true,
+    "includeAll": true,
+    "current": {
+     "text": "All",
+     "value": "$__all"
+    },
+    "sort": 1
+   }
+  ]
+ }
+}

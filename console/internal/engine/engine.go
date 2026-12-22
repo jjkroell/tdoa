@@ -15,6 +15,7 @@ import (
 	"math"
 	"sort"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"tdoaweb/internal/geo"
@@ -31,6 +32,10 @@ type Engine struct {
 	grids  map[string]*nodeGrid
 	global map[heatKey]*cachedPNG
 	auto   map[bool]*AutoStatus // last automatic calibration, by sim
+
+	// Counters for metrics: passes run, node estimates made, and how long
+	// the last pass took (nanoseconds).
+	Passes, Estimates, LastPassNs atomic.Int64
 }
 
 type frameInfo struct {
@@ -196,6 +201,8 @@ func (e *Engine) Run(ctx context.Context) {
 
 // Pass does one round of work.
 func (e *Engine) Pass(ctx context.Context) {
+	start := time.Now()
+	defer func() { e.Passes.Add(1); e.LastPassNs.Store(int64(time.Since(start))) }()
 	keys, err := e.st.NodesToEstimate(ctx)
 	if err != nil {
 		log.Printf("engine: %v", err)
@@ -205,7 +212,10 @@ func (e *Engine) Pass(ctx context.Context) {
 		if ctx.Err() != nil {
 			return
 		}
-		if err := e.EstimateNode(ctx, k); err != nil && !errors.Is(err, errNoData) {
+		err := e.EstimateNode(ctx, k)
+		if err == nil {
+			e.Estimates.Add(1)
+		} else if !errors.Is(err, errNoData) {
 			log.Printf("engine: %s: %v", k, err)
 		}
 	}
