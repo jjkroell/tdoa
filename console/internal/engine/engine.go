@@ -235,6 +235,20 @@ func (e *Engine) EstimateNode(ctx context.Context, key string) error {
 		return errNoData
 	}
 	g := e.params().Locate(evs, f.box)
+	if flat(g) {
+		// The timing fits most of the search area about equally well (for
+		// example two receivers metres apart): that says nothing about where
+		// the node is, so it gets no estimate and paints no heat, rather
+		// than a box over everything with a dot at an arbitrary spot.
+		e.st.ClearEstimate(key)
+		e.mu.Lock()
+		if e.grids[key] != nil {
+			delete(e.grids, key)
+			dropGlobal(e.global, n.Sim)
+		}
+		e.mu.Unlock()
+		return errNoData
+	}
 	lat, lon := f.fr.LatLon(g.Best[0], g.Best[1])
 	if err := e.st.SetEstimate(key, lat, lon, g.Radius, g.Mass, len(evs), nrx); err != nil {
 		return err
@@ -245,6 +259,30 @@ func (e *Engine) EstimateNode(ctx context.Context, key string) error {
 	e.mu.Unlock()
 	return nil
 }
+
+// flat reports a surface with no location in it: at least FlatShare of the
+// search area is within half of the peak likelihood. A real two-receiver
+// band covers far less than that; a surface from receivers too close
+// together to tell places apart covers nearly all of it.
+func flat(g *solve.Grid) bool {
+	peak := 0.0
+	for _, v := range g.P {
+		peak = math.Max(peak, v)
+	}
+	if peak <= 0 || len(g.P) == 0 {
+		return true
+	}
+	n := 0
+	for _, v := range g.P {
+		if v >= peak/2 {
+			n++
+		}
+	}
+	return float64(n) >= FlatShare*float64(len(g.P))
+}
+
+// FlatShare is the share of the search area past which a surface counts as flat.
+const FlatShare = 0.5
 
 func (e *Engine) fixEvents(ctx context.Context) {
 	ids, err := e.st.EventsWithoutFix(ctx, time.Now().Add(-48*time.Hour).UnixNano())
