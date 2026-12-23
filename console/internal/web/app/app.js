@@ -1307,7 +1307,7 @@
         `Details: ${README}#l1-the-one-wire-mod`);
       step(3, "Flash the receiver firmware",
         "Attach both antennas first. Never power it without the LoRa antenna.",
-        `Download the newest tdoa-receiver-...-${b.file} from the Downloads list at ${site}/`,
+        `Download the newest tdoa-receiver-...-${b.file} from ${site}/#${board} (that page shows this board only)`,
         "Plug the L1 into a computer and double-tap its reset button: a USB drive appears. Copy the .uf2 file onto it. The board restarts by itself.");
       step(4, "Set up the small computer",
         "Plug the L1 into it. On a Pi Zero 2 W use the micro-USB port marked USB, not PWR. Make sure the L1's power switch is on.",
@@ -1342,7 +1342,7 @@
       step(2, "Connect the GPS", ...hw);
       step(3, "Flash the receiver firmware",
         "Attach the antennas first. Never power it without the LoRa antenna.",
-        `Download the newest tdoa-receiver-...-${b.file} from the Downloads list at ${site}/`,
+        `Download the newest tdoa-receiver-...-${b.file} from ${site}/#${board} (that page shows this board only)`,
         "Plug the board into the computer by USB, open https://espressif.github.io/esptool-js/ in Chrome or Edge and click Connect (pick the board's port). Set Flash Address to 0x0, choose the file, and click Program.",
         "When it says \"Hard resetting via RTS pin\", press the board's RST button once: it does not always restart by itself after flashing. The board has no screen or light while it runs, so the Wi-Fi network in the next step is the sign it started.",
         "If it won't connect, hold the BOOT button while plugging it in." + (board === "v3" ? " On Windows the V3 may need the CP210x USB driver from Silicon Labs." : ""));

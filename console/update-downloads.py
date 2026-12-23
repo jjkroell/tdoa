@@ -22,15 +22,28 @@ def size(n):
 files = sorted((p for p in (SITE / "files").iterdir() if p.is_file()),
                key=lambda p: (ORDER.index(p.name) if p.name in ORDER else 99, p.name))
 rows = []
+blocks = []
 for p in files:
     data = p.read_bytes()
     name = html.escape(p.name)
     rows.append(f'      <tr><td><a href="files/{name}" download>{name}</a><div class="hash">SHA-256 '
                 f'{hashlib.sha256(data).hexdigest()}</div></td><td>{html.escape(DESCRIBE.get(p.name, ""))}</td>'
                 f'<td class="n">{size(len(data))}</td></tr>')
+    blocks.append(f'    <div class="dl"><a href="files/{name}" download>{name}</a> <span class="dl-size">{size(len(data))}</span>\n'
+                  f'      <div class="muted small">{html.escape(DESCRIBE.get(p.name, ""))}</div>\n'
+                  f'      <div class="hash">SHA-256 {hashlib.sha256(data).hexdigest()}</div></div>')
 page = (SITE / "index.html").read_text()
-page, n = re.subn(r"(<tr><th>File</th>.*?</tr>\n).*?(\s*</table>)", lambda m: m.group(1) + "\n".join(rows) + m.group(2),
-                  page, count=1, flags=re.S)
-assert n == 1, "downloads table not found"
+# Each board's section has a slot <!-- dl:<board> --> ... <!-- /dl:<board> --> for its files.
+BOARD = {"-v4-full.bin": "v4", "-v3-full.bin": "v3", "-xiao-s3-full.bin": "xiao", "-station-g2-full.bin": "g2", "-l1.uf2": "l1"}
+slots = {}
+for p, row in zip(files, blocks):
+    b = next((v for k, v in BOARD.items() if p.name.endswith(k)), None)
+    if b:
+        slots.setdefault(b, []).append(row)
+for b, rs in slots.items():
+    block = "\n".join(rs)
+    page, n = re.subn(rf"(<!-- dl:{b} -->\n).*?(\s*<!-- /dl:{b} -->)", lambda m: m.group(1) + block + m.group(2),
+                      page, count=1, flags=re.S)
+    assert n == 1, f"download slot for {b} not found"
 (SITE / "index.html").write_text(page)
-print(f"{len(rows)} files listed")
+print(f"{len(rows)} files listed in {len(slots)} board sections")
