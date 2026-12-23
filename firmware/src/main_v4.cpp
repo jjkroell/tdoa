@@ -364,7 +364,11 @@ static void portalSend(int code, const std::string &message, bool ok, const port
   web.sendHeader("Cache-Control", "no-store");
   web.sendHeader("X-Frame-Options", "DENY");
   web.sendHeader("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'");
-  web.send(code, "text/html; charset=utf-8", portal::page(cur, DEFAULT_URI, nets, h, message, ok).c_str());
+  std::string body = portal::page(cur, DEFAULT_URI, nets, h, message, ok);
+  uint32_t t0 = millis();
+  web.send(code, "text/html; charset=utf-8", body.c_str());
+  Serial.printf("# setup hotspot: sent the page, %u bytes in %lu ms, phone %s\n", (unsigned)body.size(),
+                (unsigned long)(millis() - t0), web.client().connected() ? "still connected" : "gone");
 }
 
 static bool portalHost() { return web.hostHeader() == WiFi.softAPIP().toString(); }
@@ -465,6 +469,22 @@ static void command(String l) {
   if (l == "status") { Serial.println(statusJson()); return; }
   if (l == "setup") { openPortal("USB command"); return; }
   if (l == "reboot") { Serial.println("# rebooting"); delay(200); ESP.restart(); }
+  if (l == "webtest") {   // fetch our own setup page from a separate task (the loop keeps serving)
+    xTaskCreate([](void *) {
+      WiFiClient c; uint32_t t0 = millis(); size_t n = 0; String first;
+      if (!c.connect(WiFi.softAPIP(), 80, 3000)) Serial.println("# webtest: could not connect to port 80");
+      else {
+        c.print("GET / HTTP/1.1\r\nHost: 192.168.4.1\r\nConnection: close\r\n\r\n");
+        while ((c.connected() || c.available()) && millis() - t0 < 8000) {
+          while (c.available()) { char ch = c.read(); if (n < 40 && ch != '\r' && ch != '\n') first += ch; n++; }
+          delay(5);
+        }
+        Serial.printf("# webtest: %u bytes in %lu ms, starts \"%s\"\n", (unsigned)n, (unsigned long)(millis() - t0), first.c_str());
+      }
+      vTaskDelete(nullptr);
+    }, "webtest", 6144, nullptr, 1, nullptr);
+    return;
+  }
   if (l == "show") {
     for (auto &s : settings) Serial.printf("# %s = %s\n", s.key, s.secret ? (s.value.isEmpty() ? "(not set)" : "(set, hidden)") : s.value.c_str());
     return;
