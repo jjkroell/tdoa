@@ -44,7 +44,7 @@ several GPS-timed receivers.
 - Admin actions are written to the audit log.
 
 **Firmware**
-- Receive only. Don't add any transmit path, beacon or advert.
+- Receive only. Don't add any transmit path, beacon or advert (the setup hotspot is Wi-Fi only).
 - On the nRF52 (L1) never mask interrupts for long: USB dies and the board needs a
   double-tap reset.
 - Timestamps come from hardware capture (ESP32-S3 MCPWM at 80 MHz, nRF52 PPI to TIMER3 at
@@ -80,7 +80,7 @@ item. Order is rough priority.
 3. **Self-service receiver logins, in the console.** A signed-in owner adds their receiver and gets
    its login (shown once), as admins can now; it waits as pending until an admin approves it. Needs
    an owner account type in the console. *Status: admin-only version built (item 1).*
-4. **Friendlier firmware setup.** Today the Wi-Fi boards (V4, XIAO, Station G2) are set over USB
+4. **Friendlier firmware setup.** Today the Wi-Fi boards (V4, V3, XIAO, Station G2) are set over USB
    with `set wifi.ssid …`, `set mqtt.uri …`, `set mqtt.user …`, `set mqtt.pass …`. Add a setup mode:
    the receiver starts its own Wi-Fi hotspot with a small form for Wi-Fi and broker details.
    Secrets stay write-only (never shown back). The L1 has no Wi-Fi and keeps using `forward.py`
@@ -96,7 +96,7 @@ item. Order is rough priority.
    ~4.5 µs one way, end ~4.5 µs the other), independently in each receiver. Stamping the midpoint
    of the two should cancel that, but only trims the overall spread (SD 3.5 → 3.3 µs). Still open: an
    overnight run for temperature (the outdoor unit hints at ~0.5 µs drift over 10 °C).
-6. **Run the untested builds on real boards:** Heltec V4, XIAO ESP32-S3, Station G2.
+6. **Run the untested builds on real boards:** Heltec V4, XIAO ESP32-S3, Station G2, Heltec V3.
 7. **More reference nodes.** Ten real references are marked; each needs at least two receivers
    that hear it before it calibrates anything.
 
@@ -124,7 +124,7 @@ directory, write a config with `"listen": ["127.0.0.1:18150"]`, `"insecureLocal"
 Firmware (PlatformIO):
 
     cd firmware
-    pio run                               # all boards: heltec_v4, wio_l1, xiao_s3, station_g2
+    pio run                               # all boards: heltec_v4, wio_l1, xiao_s3, station_g2, heltec_v3
     pio run -e station_g2                 # one board
     python3 test/test_compare.py && python3 test/test_forward.py
     g++ -std=c++17 -O2 -Isrc -o /tmp/tb test/test_timebase.cpp && /tmp/tb

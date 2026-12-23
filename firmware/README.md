@@ -1,7 +1,8 @@
 # MeshCore TDOA receiver
 
 Firmware that listens to MeshCore packets and stamps each one with GPS time. It never transmits on LoRa.
-Four boards are supported:
+Five boards are supported: the four below, and the Heltec V3 with a GPS module wired by hand
+([below](#heltec-v3-adding-the-gps)).
 
 | | Heltec WiFi LoRa 32 V4 + L76K module | Seeed Wio Tracker L1 (any model: Lite, standard, Pro, E-Ink) | Seeed XIAO ESP32-S3 + Wio-SX1262 kit + a GPS module | B&Q Station G2 + a Grove GPS module |
 |---|---|---|---|---|
@@ -12,17 +13,20 @@ Four boards are supported:
 | flash file | `tdoa-receiver-0.1.3-v4-full.bin` | `tdoa-receiver-0.1.1-l1.uf2` | `tdoa-receiver-0.1.3-xiao-s3-full.bin` | `tdoa-receiver-0.1.3-station-g2-full.bin` |
 
 **Status: the L1 version (0.1.1) has run on a real board (an L1 Lite, 20 Dec 2026): GPS lock, timing pulse
-accepted every second, every packet stamped at both header and end. The V4, XIAO and Station G2 versions have not run on a board yet; all build.**
+accepted every second, every packet stamped at both header and end. The V4, XIAO, Station G2 and V3 versions have not run on a board yet; all build.**
 
 ## Build and flash
     ~/.platformio/penv/bin/pio run -e heltec_v4 -t upload --upload-port /dev/ttyACM0
     ~/.platformio/penv/bin/pio run -e wio_l1   -t upload --upload-port /dev/ttyACM0
     ~/.platformio/penv/bin/pio run -e xiao_s3  -t upload --upload-port /dev/ttyACM0
     ~/.platformio/penv/bin/pio run -e station_g2 -t upload --upload-port /dev/ttyACM0
+    ~/.platformio/penv/bin/pio run -e heltec_v3 -t upload --upload-port /dev/ttyUSB0
 XIAO: or write `tdoa-receiver-0.1.3-xiao-s3-full.bin` at address 0x0 the same way. If it will not take a flash,
 hold BOOT while plugging in USB.
 G2: or write `tdoa-receiver-0.1.3-station-g2-full.bin` at address 0x0 the same way (hold the program button while
 plugging in if it will not connect).
+V3: or write `tdoa-receiver-0.1.3-v3-full.bin` at address 0x0 the same way. Its USB goes through a
+USB-serial chip (CP2102), so it appears as `/dev/ttyUSB0` (Windows: a COM port; may need the CP210x driver).
 V4: or write `tdoa-receiver-0.1.3-v4-full.bin` at address 0x0 with any ESP32-S3 flasher (this erases saved settings).
 L1: or double-tap reset so a USB drive appears and copy `tdoa-receiver-0.1.1-l1.uf2` onto it. This replaces
 MeshCore; copy a MeshCore .uf2 back the same way to undo.
@@ -60,6 +64,23 @@ PSRAM; the radio, OLED (5, 6) and button (38) pins are taken. Radio pins from Me
 Meshtastic's): NSS 11, DIO1 48, RESET 21, BUSY 47, SCK 12, MISO 14, MOSI 13, DIO2 drives the RF switch,
 TCXO 1.8 V. The SX1262's boosted receive gain is **off** in this build (the G2 has its own receive amplifier and
 MeshCore says it must be off on this board); `radio.lna` does nothing here. `hw` in the status reads `Station G2`.
+
+## Heltec V3: adding the GPS
+Same program as the V4, with the V3's pins: the radio wiring is the same as the V4's (from MeshCore's
+`heltec_v3`: NSS 8, SCK 9, MOSI 10, MISO 11, RESET 12, BUSY 13, DIO1 14, DIO2 drives the RF switch, TCXO
+1.8 V), without the V4's front-end chip. The V3 has no GNSS connector, so wire a GPS module by hand. Use one
+that takes 3.3 V and brings PPS out as a real pin (an L76K or ATGM336H board, for example).
+
+| GPS module | Heltec V3 | |
+|---|---|---|
+| TX | GPIO47 | NMEA at 9600 baud (the pin MeshCore uses for a V3 GPS) |
+| RX | GPIO48 | optional |
+| VCC / GND | **Ve** (switched 3.3 V, turned on by the firmware) or 3V3, and GND | |
+| PPS | **GPIO33** | or any of 2 4 5 6 7 26 33 34 38 39 40 41 42: `set pps.pin N`, then `reboot` |
+
+47, 48, 33 and 26 sit together on the same header. Not offered for PPS: strapping pins (0 3 45 46), USB (19 20),
+the USB-serial UART (43 44), the OLED (17 18 21), LED 35, Vext 36 and the battery divider (1 37).
+`hw` in the status reads `Heltec V3`. The setup hotspot works as on the V4 (BOOT is the PRG button).
 
 ## L1: the one-wire mod
 The L76KB's timing pulse (1PPS) only goes to test pad **TP14**. Solder a short thin wire from TP14 to the
