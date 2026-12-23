@@ -133,9 +133,11 @@
       <li>Attach the LoRa antenna and the GPS module first.</li>
       <li>Write <code>tdoa-receiver-0.1.3-v4-full.bin</code> at address <code>0x0</code> with any ESP32-S3 flasher,
         for example the web flasher at <a href="https://espressif.github.io/esptool-js/">espressif.github.io/esptool-js</a>.
-        This replaces MeshCore and erases saved settings.</li>
+        This replaces MeshCore and erases saved settings. When it finishes ("Hard resetting via RTS pin"), press
+        RST once: the board does not always restart by itself. It shows nothing on its screen or LED while it runs.</li>
       <li>Power it up. With no Wi-Fi saved it opens an open Wi-Fi hotspot named <code>TDOA-rx-…</code> for 10 minutes.
-        Join it from a phone; the setup page opens (or go to <code>http://192.168.4.1</code>). Enter the Wi-Fi network and
+        Join it from a phone. Some phones open the setup page by themselves; if yours doesn't, open the browser and go
+        to <code>http://192.168.4.1</code>. No hotspot? Press RST once. Enter the Wi-Fi network and
         password, the receiver id and the broker password from the console, then Save. Passwords are never shown back.
         To open the hotspot again later, hold BOOT for 3 seconds.</li>
       <li>Or over USB at 115200 baud: <code>set id …</code>, <code>set wifi.ssid …</code>, <code>set wifi.pass …</code>,
