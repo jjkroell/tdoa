@@ -346,7 +346,7 @@ constexpr int SETUP_BUTTON = 0;                  // BOOT on every ESP32-S3 board
 constexpr uint32_t PORTAL_MS = 600000, WIFI_LOST_MS = 600000;
 static const char *DEFAULT_URI = "wss://mqtt6.ve7kod.ca:443/mqtt";
 static WebServer web(80); static DNSServer dns;
-static bool portalOn, portalOffered; static uint32_t portalAt, restartAt, scanAt;
+static bool portalOn, portalOffered; static uint32_t portalAt, restartAt;
 static std::vector<std::string> nets;
 
 static portal::Current portalCurrent() {
@@ -385,11 +385,31 @@ static void portalSave() {
   restartAt = millis() | 1;
 }
 
+// Networks from a finished scan, strongest first, names once, at most 20.
+static void collectNets(int n) {
+  if (n < 0) return;
+  std::vector<std::pair<int, std::string>> found;
+  for (int i = 0; i < n; i++) {
+    std::string s = WiFi.SSID(i).c_str(); if (s.empty()) continue;
+    auto it = std::find_if(found.begin(), found.end(), [&](const std::pair<int, std::string> &x) { return x.second == s; });
+    if (it == found.end()) found.push_back({WiFi.RSSI(i), s}); else it->first = std::max(it->first, (int)WiFi.RSSI(i));
+  }
+  std::sort(found.begin(), found.end(), [](const std::pair<int, std::string> &a, const std::pair<int, std::string> &b) { return a.first > b.first; });
+  nets.clear(); for (auto &x : found) if (nets.size() < 20) nets.push_back(x.second);
+  WiFi.scanDelete();
+}
+
 static void openPortal(const char *why) {
   if (restartAt) return;
   if (portalOn) { portalAt = millis(); Serial.println("# setup hotspot: another 10 minutes"); return; }
   String name = "TDOA-" + cfg("id"); if (name.length() > 32) name = name.substring(0, 32);
+  // List the networks BEFORE the hotspot starts: a scan hops channels and, with the hotspot up,
+  // knocks the phone off it or stops it getting an address (first V4, 23 Dec: page never loaded).
+  if (WiFi.getMode() == WIFI_OFF) WiFi.mode(WIFI_STA);
+  WiFi.mode(WiFi.getMode() == WIFI_AP ? WIFI_AP_STA : WiFi.getMode());
+  collectNets(WiFi.scanNetworks(false));
   WiFi.mode(cfg("wifi.ssid").isEmpty() ? WIFI_AP : WIFI_AP_STA);
+  WiFi.softAPConfig(IPAddress(192, 168, 4, 1), IPAddress(192, 168, 4, 1), IPAddress(255, 255, 255, 0));
   if (!WiFi.softAP(name.c_str())) { Serial.println("# setup hotspot did not start"); return; }
   // While the saved network is missing, its reconnect scans would pull the hotspot off its channel
   // and drop the phone: pause them until the hotspot closes.
@@ -398,13 +418,17 @@ static void openPortal(const char *why) {
   static bool routes;
   if (!routes) { routes = true;
     web.on("/", HTTP_GET, [] { if (!portalHost()) { portalRedirect(); return; }
-                               if (WiFi.scanComplete() != WIFI_SCAN_RUNNING && millis() - scanAt > 15000) { WiFi.scanNetworks(true); scanAt = millis(); }
+                               Serial.println("# setup hotspot: page opened");
                                portalSend(200, "", true, portalCurrent()); });
     web.on("/save", HTTP_POST, portalSave);
-    web.onNotFound(portalRedirect);                       // phones' captive-portal checks land here and open the page
+    web.onNotFound([] {                                   // phones' captive-portal checks land here and open the page
+      Serial.printf("# setup hotspot: %s%s -> setup page\n", web.hostHeader().c_str(), web.uri().c_str());
+      portalRedirect(); });
+    WiFi.onEvent([](WiFiEvent_t, WiFiEventInfo_t) { Serial.println("# setup hotspot: a phone joined"); }, ARDUINO_EVENT_WIFI_AP_STACONNECTED);
+    WiFi.onEvent([](WiFiEvent_t, WiFiEventInfo_t i) {
+      Serial.printf("# setup hotspot: gave the phone %s\n", IPAddress(i.wifi_ap_staipassigned.ip.addr).toString().c_str()); }, ARDUINO_EVENT_WIFI_AP_STAIPASSIGNED);
   }
   web.begin();
-  WiFi.scanNetworks(true); scanAt = millis();
   portalOn = true; portalOffered = true; portalAt = millis();
   Serial.printf("# setup hotspot %s open for 10 minutes (%s): join it, then open http://%s\n", name.c_str(), why, WiFi.softAPIP().toString().c_str());
 }
@@ -430,18 +454,6 @@ static void portalLoop() {
   } else downSince = 0;
   if (portalOn) {
     dns.processNextRequest(); web.handleClient();
-    int n = WiFi.scanComplete();
-    if (n >= 0) {
-      std::vector<std::pair<int, std::string>> found;
-      for (int i = 0; i < n; i++) {
-        std::string s = WiFi.SSID(i).c_str(); if (s.empty()) continue;
-        auto it = std::find_if(found.begin(), found.end(), [&](const std::pair<int, std::string> &x) { return x.second == s; });
-        if (it == found.end()) found.push_back({WiFi.RSSI(i), s}); else it->first = std::max(it->first, (int)WiFi.RSSI(i));
-      }
-      std::sort(found.begin(), found.end(), [](const std::pair<int, std::string> &a, const std::pair<int, std::string> &b) { return a.first > b.first; });
-      nets.clear(); for (auto &x : found) if (nets.size() < 20) nets.push_back(x.second);
-      WiFi.scanDelete();
-    }
     if (!restartAt && millis() - portalAt > PORTAL_MS) closePortal();
   }
   if (restartAt && millis() - restartAt > 1500) ESP.restart();   // time for the reply to reach the phone
