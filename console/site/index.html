@@ -77,7 +77,7 @@
       <tr><td>Timer resolution</td><td>12.5 ns</td><td>62.5 ns (still far finer than the radio's scatter)</td><td>12.5 ns</td><td>12.5 ns</td></tr>
       <tr><td>Sends data by</td><td>Wi-Fi to MQTT, or USB</td><td>USB only. A small computer such as a Pi Zero 2 W
         passes it on.</td><td>Wi-Fi to MQTT, or USB</td><td>Wi-Fi to MQTT, or USB</td></tr>
-      <tr><td>Firmware file</td><td><code>tdoa-receiver-0.1.3-v4-full.bin</code></td><td><code>tdoa-receiver-0.1.1-l1.uf2</code></td><td><code>tdoa-receiver-0.1.3-xiao-s3-full.bin</code></td><td><code>tdoa-receiver-0.1.3-station-g2-full.bin</code></td></tr>
+      <tr><td>Firmware file</td><td><code>tdoa-receiver-0.1.3-v4-full.bin</code></td><td><code>tdoa-receiver-0.1.3-l1.uf2</code></td><td><code>tdoa-receiver-0.1.3-xiao-s3-full.bin</code></td><td><code>tdoa-receiver-0.1.3-station-g2-full.bin</code></td></tr>
     </table></div>
     <p>Each receiver needs a LoRa antenna and a clear view of the sky for GPS.</p>
 
@@ -145,7 +145,7 @@
     <h3>Wio Tracker L1</h3>
     <ol class="steps">
       <li>Make the one-wire modification, then attach both antennas.</li>
-      <li>Double-tap the reset button. A USB drive appears; copy <code>tdoa-receiver-0.1.1-l1.uf2</code> onto it.
+      <li>Double-tap the reset button. A USB drive appears; copy <code>tdoa-receiver-0.1.3-l1.uf2</code> onto it.
         To go back, copy a MeshCore <code>.uf2</code> the same way.</li>
       <li>In a serial terminal type <code>set id rx2</code>, then <code>reboot</code>.</li>
       <li>The L1 has no Wi-Fi, so at a site it is plugged into a small computer (a Raspberry Pi is enough) that runs

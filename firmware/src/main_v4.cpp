@@ -26,7 +26,7 @@
 // ESP-IDF's built-in root certificates. Arduino ships a header of the same name that hides this one.
 extern "C" esp_err_t esp_crt_bundle_attach(void *conf);
 
-#define FW_VERSION "0.1.3"
+#include "version.h"
 
 #if !defined(BOARD_XIAO_S3) && !defined(BOARD_STATION_G2) && !defined(BOARD_HELTEC_V3)
 #define BOARD_HELTEC_V4 1

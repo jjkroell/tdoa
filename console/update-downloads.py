@@ -10,7 +10,7 @@ DESCRIBE = {
     "tdoa-receiver-0.1.3-v3-full.bin": "Heltec V3 firmware (add a GPS module, PPS wired by hand), complete image: write at address 0x0",
     "tdoa-receiver-0.1.3-xiao-s3-full.bin": "XIAO ESP32-S3 + Wio-SX1262 firmware (add a GPS module), complete image: write at address 0x0",
     "tdoa-receiver-0.1.3-station-g2-full.bin": "Station G2 firmware (add a GPS module and one PPS wire), complete image: write at address 0x0",
-    "tdoa-receiver-0.1.1-l1.uf2": "Wio Tracker L1 firmware (any model): copy onto the board's USB drive",
+    "tdoa-receiver-0.1.3-l1.uf2": "Wio Tracker L1 firmware (any model): copy onto the board's USB drive",
 }
 ORDER = list(DESCRIBE)
 

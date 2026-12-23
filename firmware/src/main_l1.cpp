@@ -22,7 +22,7 @@
 using namespace Adafruit_LittleFS_Namespace;
 using TB = Timebase16;
 
-#define FW_VERSION "0.1.1"
+#include "version.h"
 
 // Wio Tracker L1 pins (Arduino numbers from the variant, except where noted)
 constexpr int LORA_NSS = 4, LORA_DIO1 = 1, LORA_RST = 2, LORA_BUSY = 3, LORA_RXEN = 5;

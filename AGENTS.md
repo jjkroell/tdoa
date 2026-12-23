@@ -51,7 +51,8 @@ several GPS-timed receivers.
   16 MHz), never from software time in an interrupt.
 - The Station G2 must keep the SX1262's boosted receive gain **off**; the V4 has it on.
 - Be honest about status: say "builds, not run on a board" until someone has run it on real
-  hardware. Only the L1 (0.1.1) has been proven so far.
+  hardware. Only the L1 has been proven so far (0.1.1; its 0.1.3 is the same code).
+- One version for every board: `firmware/src/version.h`. Bump it there, for all boards at once.
 
 ## Working together
 - Don't push to `main`. Work on a branch, open a pull request, and have the other person (or
