@@ -22,7 +22,7 @@
 <main class="wrap">
   <div class="banner"><strong>Status, 21 Dec 2026:</strong> two Wio Tracker L1 receivers (0.1.1) are running about
     13 m apart, each with a GPS lock and a working timing pulse, and every packet they hear is stamped. The bench test
-    comparing them is under way. The Heltec V4, XIAO ESP32-S3 and Station G2 builds (0.1.3) have not run on a board yet.</div>
+    comparing them is under way. The Heltec V4, XIAO ESP32-S3, Station G2 and Heltec V3 builds (0.1.3) have not run on a board yet.</div>
 
   <section>
     <h2>The idea</h2>
@@ -93,6 +93,14 @@
       extra wire from its <strong>PPS</strong> to <strong>GPIO16</strong>, because the socket carries no timing
       pulse. Another free pin can be used with <code>set pps.pin</code>. Details in the README on <a href="https://github.com/jjkroell/tdoa">GitHub</a> (private for now) and on the
       <a href="notes.html#station-g2">questions page</a>.</p>
+
+    <h3>Heltec V3: adding the GPS</h3>
+    <p>Same program as the V4, with the V3's pins (the radio is wired the same; the V3 has no extra receive
+      amplifier). The V3 has no GNSS connector, so wire a GPS module by hand: its <strong>TX</strong> to
+      <strong>GPIO47</strong>, power from <strong>Ve</strong> or <strong>3V3</strong> and <strong>GND</strong>, and its
+      <strong>PPS</strong> to <strong>GPIO33</strong> (another free pin can be used with <code>set pps.pin</code>).
+      Use a module that takes 3.3 V and brings PPS out as a real pin. Firmware file
+      <code>tdoa-receiver-0.1.3-v3-full.bin</code>, written at address 0x0 like the V4's. Not run on a board yet.</p>
 
     <h3>L1: the one-wire modification</h3>
     <p>The L1's GPS chip (L76KB) produces the timing pulse, but on the board it only reaches test pad

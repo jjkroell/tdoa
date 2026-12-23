@@ -1282,7 +1282,7 @@
       h("dl", { class: "kv" }, h("dt", {}, "Broker"), h("dd", {}, c.brokerUrl), h("dt", {}, "Username"), h("dd", {}, c.id),
         h("dt", {}, "Password"), h("dd", { class: "secret" }, c.password)),
       h("div", { class: "toolbar" }, copy(c.password, "Password")),
-      h("h4", {}, "Heltec V4, XIAO, Station G2 (Wi-Fi)"),
+      h("h4", {}, "Heltec V4, V3, XIAO, Station G2 (Wi-Fi)"),
       h("p", { class: "muted" }, "Easiest, firmware 0.1.3 and later: power it up without Wi-Fi saved (or hold BOOT for 3 seconds), join its open hotspot TDOA-… from a phone, and fill in the page: the Wi-Fi network and password, receiver id ", h("b", {}, c.id), " and this password. The broker address is filled in. The hotspot closes after 10 minutes."),
       h("p", { class: "muted" }, "Or type these over USB (115200 baud), after set wifi.ssid … and set wifi.pass …:"), pre(wifi), h("div", { class: "toolbar" }, copy(wifi, "Commands")),
       h("h4", {}, "Wio Tracker L1 (USB to a small computer)"),

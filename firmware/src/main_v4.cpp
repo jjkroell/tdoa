@@ -2,6 +2,7 @@
 //   - Heltec WiFi LoRa 32 V4 + its L76K GPS (default build)
 //   - Seeed XIAO ESP32-S3 + Wio-SX1262 kit + any small GPS module with a PPS pin (-D BOARD_XIAO_S3)
 //   - B&Q Station G2 + a GPS on its Grove socket, PPS wired by hand (-D BOARD_STATION_G2)
+//   - Heltec WiFi LoRa 32 V3 + a GPS module wired by hand, PPS included (-D BOARD_HELTEC_V3)
 // Receive only: nothing in this program transmits on LoRa.
 //
 // Two hardware-latched times are taken per packet from DIO1:
@@ -27,8 +28,11 @@ extern "C" esp_err_t esp_crt_bundle_attach(void *conf);
 
 #define FW_VERSION "0.1.3"
 
-#if !defined(BOARD_XIAO_S3) && !defined(BOARD_STATION_G2)
+#if !defined(BOARD_XIAO_S3) && !defined(BOARD_STATION_G2) && !defined(BOARD_HELTEC_V3)
 #define BOARD_HELTEC_V4 1
+#endif
+#if defined(BOARD_STATION_G2) || defined(BOARD_HELTEC_V3)
+#define PPS_SETTABLE 1   // PPS is a hand-wired GPIO: set pps.pin to the one used
 #endif
 
 #ifdef BOARD_STATION_G2
@@ -42,6 +46,20 @@ constexpr int GPS_RX = 7, GPS_TX = 15, GPS_PPS = 16;   // RX/TX: ESP32 side; GPS
 constexpr int STATUS_LED = -1;
 constexpr bool RX_BOOSTED = false;
 constexpr int PPS_PINS[] = {1, 2, 8, 9, 10, 16, 17, 18, 39, 40, 41, 42};   // free on the G2 and safe as inputs
+#define PPS_DEFAULT "16"
+#elif defined(BOARD_HELTEC_V3)
+// Heltec WiFi LoRa 32 V3 (radio pins from MeshCore's heltec_v3 variant; same as the V4, without the V4's
+// front-end chip). No GNSS connector: wire a GPS module by hand. Its TX to GPIO47, its RX to GPIO48 (the
+// pins MeshCore uses for a V3 GPS), power from Ve (switched 3.3 V, turned on below) or 3V3, and PPS to a
+// free GPIO, GPIO33 unless pps.pin says otherwise. Not offered: strapping pins (0 3 45 46), USB (19 20),
+// UART0 (43 44), the OLED (17 18 21), LED 35, Vext 36, the battery divider (1 37).
+constexpr int LORA_NSS = 8, LORA_SCK = 9, LORA_MOSI = 10, LORA_MISO = 11, LORA_RST = 12, LORA_BUSY = 13, LORA_DIO1 = 14;
+constexpr int VEXT_EN = 36;   // LOW = Ve header pin powered
+constexpr int GPS_RX = 47, GPS_TX = 48, GPS_PPS = 33;   // RX/TX: ESP32 side; GPS_PPS is the default for pps.pin
+constexpr int STATUS_LED = 35;
+constexpr bool RX_BOOSTED = true;
+constexpr int PPS_PINS[] = {2, 4, 5, 6, 7, 26, 33, 34, 38, 39, 40, 41, 42};
+#define PPS_DEFAULT "33"
 #elif defined(BOARD_XIAO_S3)
 // XIAO ESP32-S3 + Wio-SX1262 (radio pins from MeshCore's xiao_s3_wio variant). The GPS is
 // added by hand: PPS to D0 (GPIO1), the GPS's TX to D7 (GPIO44), its RX to D6 (GPIO43,
@@ -70,8 +88,8 @@ static Setting settings[] = {
   {"radio.freq", "freq", "909.0", false, ""}, {"radio.bw", "bw", "62.5", false, ""},
   {"radio.sf", "sf", "7", false, ""},       {"radio.cr", "cr", "5", false, ""},
   {"radio.lna", "lna", "1", false, ""},
-#ifdef BOARD_STATION_G2
-  {"pps.pin", "ppspin", "16", false, ""},
+#ifdef PPS_SETTABLE
+  {"pps.pin", "ppspin", PPS_DEFAULT, false, ""},
 #endif
 };
 static Preferences prefs;
@@ -106,7 +124,7 @@ static uint32_t nowCap() {
 }
 
 static int ppsPin() {
-#ifdef BOARD_STATION_G2
+#ifdef PPS_SETTABLE
   int p = cfg("pps.pin").toInt();
   for (int ok : PPS_PINS) if (p == ok) return p;
 #endif
@@ -138,6 +156,8 @@ static SX1262 radio = new Module(LORA_NSS, LORA_DIO1, LORA_RST, LORA_BUSY, loraS
 
 #ifdef BOARD_STATION_G2
 static void startFrontEnd(bool) { femName = "Station G2"; }   // its amplifiers need no pins from us
+#elif defined(BOARD_HELTEC_V3)
+static void startFrontEnd(bool) { femName = "Heltec V3"; }    // SX1262 straight to the antenna; DIO2 drives the RF switch
 #elif defined(BOARD_XIAO_S3)
 static void startFrontEnd(bool) {   // no external amplifier; just enable the receive path
   femName = "XIAO ESP32-S3 + Wio-SX1262";
@@ -441,10 +461,10 @@ static void command(String l) {
     int sp = l.indexOf(' ', 4); String k = sp < 0 ? l.substring(4) : l.substring(4, sp), v = sp < 0 ? "" : l.substring(sp + 1);
     Setting *s = findSetting(k);
     if (!s) { Serial.println("# unknown setting; try: show"); return; }
-#ifdef BOARD_STATION_G2
+#ifdef PPS_SETTABLE
     if (k == "pps.pin") {
       bool ok = false; for (int p : PPS_PINS) ok |= v.toInt() == p && String(p) == v;
-      if (!ok) { Serial.println("# pps.pin: one of 1 2 8 9 10 16 17 18 39 40 41 42"); return; }
+      if (!ok) { Serial.print("# pps.pin: one of"); for (int p : PPS_PINS) Serial.printf(" %d", p); Serial.println(); return; }
     }
 #endif
     if (k == "id" && (v.isEmpty() || v.length() > 32 || v.indexOf('/') >= 0 || v.indexOf('#') >= 0 || v.indexOf('+') >= 0)) { Serial.println("# id: 1-32 characters, no / # +"); return; }
@@ -455,7 +475,10 @@ static void command(String l) {
 }
 
 void setup() {
-  Serial.begin(115200); Serial.setTxTimeoutMs(20);   // never stall when no computer is attached
+  Serial.begin(115200);
+#if ARDUINO_USB_CDC_ON_BOOT
+  Serial.setTxTimeoutMs(20);   // native USB: never stall when no computer is attached (the V3's USB-serial chip never does)
+#endif
   if (STATUS_LED >= 0) pinMode(STATUS_LED, OUTPUT);
   pinMode(SETUP_BUTTON, INPUT_PULLUP);
   prefs.begin("tdoa");
@@ -469,6 +492,9 @@ void setup() {
   pinMode(GPS_EN, OUTPUT); digitalWrite(GPS_EN, LOW);
   pinMode(GPS_WAKE, OUTPUT); digitalWrite(GPS_WAKE, HIGH);
   pinMode(GPS_RST, OUTPUT); digitalWrite(GPS_RST, LOW); delay(20); digitalWrite(GPS_RST, HIGH);
+#endif
+#ifdef BOARD_HELTEC_V3
+  pinMode(VEXT_EN, OUTPUT); digitalWrite(VEXT_EN, LOW); delay(20);   // power the Ve pin, in case the GPS runs from it
 #endif
   Serial1.setRxBufferSize(1024); Serial1.begin(9600, SERIAL_8N1, GPS_RX, GPS_TX);
 
