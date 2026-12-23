@@ -83,7 +83,8 @@ item. Order is rough priority.
    with `set wifi.ssid …`, `set mqtt.uri …`, `set mqtt.user …`, `set mqtt.pass …`. Add a setup mode:
    the receiver starts its own Wi-Fi hotspot with a small form for Wi-Fi and broker details.
    Secrets stay write-only (never shown back). The L1 has no Wi-Fi and keeps using `forward.py`
-   on a small computer such as a Pi Zero 2 W; that needs a one-command installer. *Status: not built.*
+   on a small computer such as a Pi Zero 2 W, set up with one command
+   (`firmware/tools/install-forwarder.sh`). *Status: L1 installer built; hotspot setup mode not built.*
 5. **Bench test with two receivers side by side.** *Status: first run done 21 Dec 2026 (two L1s
    13 m apart, 4.7 h, 1,964 shared packets; summary on `console/site/notes.html#bench-two-l1`).*
    They agree to −0.2 µs on average, about 2 µs (robust) per packet, never more than 11 µs; no

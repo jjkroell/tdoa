@@ -1273,7 +1273,7 @@
     } }, "Copy " + label.toLowerCase());
     const wifi = `set id ${c.id}\nset mqtt.uri ${c.brokerUrl}\nset mqtt.user ${c.id}\nset mqtt.pass ${c.password}\nset mqtt.prefix ${c.prefix}\nreboot`;
     const l1 = `set id ${c.id}\nreboot`;
-    const fwd = `python3 -I forward.py --port /dev/serial/by-id/<the L1> --broker ${c.brokerUrl} --user ${c.id} --pass-file ${c.id}.pass`;
+    const fwd = `firmware/tools/install-forwarder.sh --id ${c.id} --broker ${c.brokerUrl}`;
     openModal(h("div", {}, h("h3", {}, (created ? "Receiver added: " : "New login: ") + c.id),
       h("p", { class: "warn-text" }, h("b", {}, "The password is shown only now."), " Copy it to the receiver or its owner before closing. If it is lost, make a new one."),
       h("dl", { class: "kv" }, h("dt", {}, "Broker"), h("dd", {}, c.brokerUrl), h("dt", {}, "Username"), h("dd", {}, c.id),
@@ -1281,8 +1281,8 @@
       h("div", { class: "toolbar" }, copy(c.password, "Password")),
       h("h4", {}, "Heltec V4, XIAO, Station G2 (Wi-Fi): type over USB"), pre(wifi), h("div", { class: "toolbar" }, copy(wifi, "Commands")),
       h("h4", {}, "Wio Tracker L1 (USB to a small computer)"),
-      h("p", { class: "muted" }, "On the L1, over USB:"), pre(l1),
-      h("p", { class: "muted" }, `On the computer, put the password alone in ${c.id}.pass (chmod 600), then run:`), pre(fwd), h("div", { class: "toolbar" }, copy(fwd, "Command")),
+      h("p", { class: "muted" }, "On the computer the L1 is plugged into, from a copy of the repository, run this and paste the password when asked. It sets the board's id, installs the forwarder as a service that starts at boot, and checks the broker accepts the login."), pre(fwd), h("div", { class: "toolbar" }, copy(fwd, "Command")),
+      h("p", { class: "muted" }, "Or by hand: set the board's id over USB, then run forward.py (see the firmware README)."), pre(l1),
       h("div", { class: "row" }, h("button", { class: "btn primary", onclick: () => { closeModal(); route(); } }, "Done, I have copied it"))), true);
   }
 
