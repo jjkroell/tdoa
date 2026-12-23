@@ -1194,7 +1194,10 @@
     const off = h("input", { type: "text", value: r.offsetNs, inputmode: "decimal" });
     const form = h("form", { onsubmit: async (e) => {
       e.preventDefault();
-      const body = { name: name.value, enabled: en.checked, posFixed: pin.checked, offsetNs: +off.value };
+      const body = { name: name.value, enabled: en.checked, posFixed: pin.checked };
+      // Only an offset the admin actually changed counts as set by hand: saving the form
+      // for another reason (turning the receiver on) must not freeze it at its old value.
+      if (+off.value !== r.offsetNs) body.offsetNs = +off.value;
       if (pin.checked) { body.lat = +lat.value; body.lon = +lon.value; }
       try { await api("/api/receivers/" + encodeURIComponent(r.id), { method: "PATCH", body }); closeModal(); toast("Saved — estimates will be recomputed"); route(); }
       catch (err) { toast(err.message, true); }

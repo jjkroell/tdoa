@@ -230,6 +230,11 @@ func (s *Store) migrateReceivers() {
 	  sats INTEGER NOT NULL DEFAULT 0, locked INTEGER NOT NULL DEFAULT 0, PRIMARY KEY(receiver, t)) WITHOUT ROWID`)
 	// Offsets set by hand before calibration was tracked count as manual.
 	s.DB.Exec(`UPDATE receivers SET cal_at=?, cal_src='manual' WHERE cal_at=0 AND offset_ns<>0`, now())
+	// A "manual" offset of zero came from saving the edit form, which used to send the
+	// offset box back unchanged. Treat it as never calibrated, so the first automatic
+	// calibration applies in full instead of halfway (it skips moves under 50 ns, so a
+	// real offset under ~100 ns was never applied).
+	s.DB.Exec(`UPDATE receivers SET cal_at=0, cal_src='' WHERE cal_src='manual' AND offset_ns=0 AND cal_n=0`)
 }
 
 // SetCalibration stores a receiver's offset with where it came from.
@@ -497,7 +502,8 @@ func (s *Store) EditReceiver(id string, e ReceiverEdit) error {
 		tx.Exec(`UPDATE receivers SET enabled=? WHERE id=?`, *e.Enabled, id)
 	}
 	if e.OffsetNs != nil {
-		tx.Exec(`UPDATE receivers SET offset_ns=?, cal_at=?, cal_src='manual', cal_n=0, cal_mad=0 WHERE id=?`, *e.OffsetNs, now(), id)
+		// Same value again (an older console sent it with every save): not a hand-set offset.
+		tx.Exec(`UPDATE receivers SET offset_ns=?, cal_at=?, cal_src='manual', cal_n=0, cal_mad=0 WHERE id=? AND offset_ns<>?`, *e.OffsetNs, now(), id, *e.OffsetNs)
 	}
 	if e.PosFixed != nil {
 		tx.Exec(`UPDATE receivers SET pos_fixed=? WHERE id=?`, *e.PosFixed, id)
