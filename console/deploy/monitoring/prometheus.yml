@@ -3,6 +3,9 @@
 global:
   scrape_interval: 30s
   scrape_timeout: 10s
+# Other projects on the same machine add their jobs as files in EXTRA_SCRAPE_DIR (see .env).
+scrape_config_files:
+  - /etc/prometheus/extra/*.yml
 scrape_configs:
   - job_name: tdoad
     static_configs:

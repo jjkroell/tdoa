@@ -1,0 +1,749 @@
+{
+ "uid": "tdoa-live",
+ "title": "TDOA live overview",
+ "tags": [
+  "tdoa"
+ ],
+ "timezone": "browser",
+ "schemaVersion": 39,
+ "version": 1,
+ "editable": false,
+ "refresh": "30s",
+ "time": {
+  "from": "now-24h",
+  "to": "now"
+ },
+ "panels": [
+  {
+   "id": 1,
+   "type": "stat",
+   "title": "Receivers locked",
+   "description": "Enabled real receivers locked to GPS.",
+   "gridPos": {
+    "x": 0,
+    "y": 0,
+    "w": 6,
+    "h": 5
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "tdoa-prom"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "sum(tdoa_receiver_gps_locked{sim=\"false\"} * on(receiver,sim) tdoa_receiver_enabled{sim=\"false\"})",
+     "instant": true
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "text",
+        "value": null
+       }
+      ]
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "none",
+    "graphMode": "none",
+    "textMode": "value",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    },
+    "justifyMode": "center"
+   }
+  },
+  {
+   "id": 2,
+   "type": "stat",
+   "title": "Receivers reporting",
+   "description": "Real receivers that reported in the last 3 minutes.",
+   "gridPos": {
+    "x": 6,
+    "y": 0,
+    "w": 6,
+    "h": 5
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "tdoa-prom"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "count(tdoa_receiver_status_age_seconds{sim=\"false\"} < 180)",
+     "instant": true
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "text",
+        "value": null
+       }
+      ]
+     }
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "none",
+    "graphMode": "none",
+    "textMode": "value",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    },
+    "justifyMode": "center"
+   }
+  },
+  {
+   "id": 3,
+   "type": "stat",
+   "title": "Live packets / min",
+   "description": "Packet lines accepted from real receivers.",
+   "gridPos": {
+    "x": 12,
+    "y": 0,
+    "w": 6,
+    "h": 5
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "tdoa-prom"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "sum(rate(tdoa_receiver_packets_total{sim=\"false\"}[5m]))*60",
+     "instant": true
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "text",
+        "value": null
+       }
+      ]
+     },
+     "decimals": 1
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "none",
+    "graphMode": "none",
+    "textMode": "value",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    },
+    "justifyMode": "center"
+   }
+  },
+  {
+   "id": 4,
+   "type": "stat",
+   "title": "Bad PPS (24 h)",
+   "description": "",
+   "gridPos": {
+    "x": 18,
+    "y": 0,
+    "w": 6,
+    "h": 5
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "tdoa-prom"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "sum(increase(tdoa_receiver_pps_bad_total{sim=\"false\"}[24h])) or vector(0)",
+     "instant": true
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "thresholds": {
+      "mode": "absolute",
+      "steps": [
+       {
+        "color": "green",
+        "value": null
+       },
+       {
+        "color": "orange",
+        "value": 1
+       },
+       {
+        "color": "red",
+        "value": 10
+       }
+      ]
+     },
+     "decimals": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "colorMode": "background",
+    "graphMode": "none",
+    "textMode": "value",
+    "reduceOptions": {
+     "calcs": [
+      "lastNotNull"
+     ]
+    },
+    "justifyMode": "center"
+   }
+  },
+  {
+   "id": 5,
+   "type": "table",
+   "title": "Real receivers",
+   "gridPos": {
+    "x": 0,
+    "y": 5,
+    "w": 24,
+    "h": 7
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "tdoa-prom"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "max by (receiver) (tdoa_receiver_gps_locked{sim=\"false\"})",
+     "instant": true,
+     "format": "table"
+    },
+    {
+     "refId": "B",
+     "expr": "max by (receiver) (tdoa_receiver_gps_sats{sim=\"false\"})",
+     "instant": true,
+     "format": "table"
+    },
+    {
+     "refId": "C",
+     "expr": "max by (receiver) (tdoa_receiver_gps_hdop{sim=\"false\"})",
+     "instant": true,
+     "format": "table"
+    },
+    {
+     "refId": "D",
+     "expr": "max by (receiver) (tdoa_receiver_clock_ppm{sim=\"false\"})",
+     "instant": true,
+     "format": "table"
+    },
+    {
+     "refId": "E",
+     "expr": "max by (receiver) (tdoa_receiver_chip_celsius{sim=\"false\"})",
+     "instant": true,
+     "format": "table"
+    },
+    {
+     "refId": "F",
+     "expr": "max by (receiver) (tdoa_receiver_status_age_seconds{sim=\"false\"})",
+     "instant": true,
+     "format": "table"
+    },
+    {
+     "refId": "G",
+     "expr": "max by (receiver) (rate(tdoa_receiver_packets_total{sim=\"false\"}[10m])*60)",
+     "instant": true,
+     "format": "table"
+    },
+    {
+     "refId": "H",
+     "expr": "max by (receiver) (tdoa_receiver_uptime_seconds{sim=\"false\"}/3600)",
+     "instant": true,
+     "format": "table"
+    },
+    {
+     "refId": "I",
+     "expr": "max by (receiver) (tdoa_receiver_offset_ns{sim=\"false\"})",
+     "instant": true,
+     "format": "table"
+    }
+   ],
+   "transformations": [
+    {
+     "id": "joinByField",
+     "options": {
+      "byField": "receiver",
+      "mode": "outer"
+     }
+    },
+    {
+     "id": "organize",
+     "options": {
+      "excludeByName": {
+       "Time": true,
+       "sim": true,
+       "instance": true,
+       "job": true,
+       "__name__": true
+      },
+      "renameByName": {
+       "Value #A": "Lock",
+       "Value #B": "Sats",
+       "Value #C": "HDOP",
+       "Value #D": "Crystal ppm",
+       "Value #E": "Chip \u00b0C",
+       "Value #F": "Last report (s)",
+       "Value #G": "Packets/min",
+       "Value #H": "Up (h)",
+       "Value #I": "Offset ns",
+       "receiver": "Receiver"
+      },
+      "indexByName": {
+       "receiver": 0,
+       "Value #A": 1,
+       "Value #B": 2,
+       "Value #C": 3,
+       "Value #D": 4,
+       "Value #E": 5,
+       "Value #F": 6,
+       "Value #G": 7,
+       "Value #H": 8,
+       "Value #I": 9
+      }
+     }
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "decimals": 1
+    },
+    "overrides": [
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Lock"
+      },
+      "properties": [
+       {
+        "id": "mappings",
+        "value": [
+         {
+          "type": "value",
+          "options": {
+           "0": {
+            "text": "NOT LOCKED",
+            "color": "red"
+           },
+           "1": {
+            "text": "locked",
+            "color": "green"
+           }
+          }
+         }
+        ]
+       },
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-text"
+        }
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Sats"
+      },
+      "properties": [
+       {
+        "id": "decimals",
+        "value": 0
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Crystal ppm"
+      },
+      "properties": [
+       {
+        "id": "decimals",
+        "value": 2
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Offset ns"
+      },
+      "properties": [
+       {
+        "id": "decimals",
+        "value": 0
+       }
+      ]
+     },
+     {
+      "matcher": {
+       "id": "byName",
+       "options": "Last report (s)"
+      },
+      "properties": [
+       {
+        "id": "decimals",
+        "value": 0
+       },
+       {
+        "id": "custom.cellOptions",
+        "value": {
+         "type": "color-text"
+        }
+       },
+       {
+        "id": "color",
+        "value": {
+         "mode": "thresholds"
+        }
+       },
+       {
+        "id": "thresholds",
+        "value": {
+         "mode": "absolute",
+         "steps": [
+          {
+           "color": "text",
+           "value": null
+          },
+          {
+           "color": "orange",
+           "value": 90
+          },
+          {
+           "color": "red",
+           "value": 180
+          }
+         ]
+        }
+       }
+      ]
+     }
+    ]
+   },
+   "options": {
+    "showHeader": true
+   }
+  },
+  {
+   "id": 6,
+   "type": "timeseries",
+   "title": "Satellites",
+   "description": "",
+   "gridPos": {
+    "x": 0,
+    "y": 12,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "tdoa-prom"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "tdoa_receiver_gps_sats{sim=\"false\"}",
+     "legendFormat": "{{receiver}}"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "custom": {
+      "lineWidth": 2,
+      "fillOpacity": 0,
+      "showPoints": "never",
+      "spanNulls": 120000
+     },
+     "decimals": 0,
+     "min": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "none"
+    }
+   }
+  },
+  {
+   "id": 7,
+   "type": "timeseries",
+   "title": "Packets per minute",
+   "description": "",
+   "gridPos": {
+    "x": 12,
+    "y": 12,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "tdoa-prom"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "rate(tdoa_receiver_packets_total{sim=\"false\"}[10m])*60",
+     "legendFormat": "{{receiver}}"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "custom": {
+      "lineWidth": 2,
+      "fillOpacity": 0,
+      "showPoints": "never",
+      "spanNulls": 120000
+     },
+     "decimals": 1,
+     "min": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "none"
+    }
+   }
+  },
+  {
+   "id": 8,
+   "type": "timeseries",
+   "title": "Crystal error",
+   "description": "Read against chip temperature on the right: it shows how each crystal drifts with temperature.",
+   "gridPos": {
+    "x": 0,
+    "y": 20,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "tdoa-prom"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "tdoa_receiver_clock_ppm{sim=\"false\"}",
+     "legendFormat": "{{receiver}}"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "ppm",
+     "custom": {
+      "lineWidth": 2,
+      "fillOpacity": 0,
+      "showPoints": "never",
+      "spanNulls": 120000
+     },
+     "decimals": 2
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "none"
+    }
+   }
+  },
+  {
+   "id": 9,
+   "type": "timeseries",
+   "title": "Chip temperature",
+   "description": "",
+   "gridPos": {
+    "x": 12,
+    "y": 20,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "tdoa-prom"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "tdoa_receiver_chip_celsius{sim=\"false\"}",
+     "legendFormat": "{{receiver}}"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "celsius",
+     "custom": {
+      "lineWidth": 2,
+      "fillOpacity": 0,
+      "showPoints": "never",
+      "spanNulls": 120000
+     },
+     "decimals": 1
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "none"
+    }
+   }
+  },
+  {
+   "id": 10,
+   "type": "timeseries",
+   "title": "Calibration offset",
+   "description": "The timing offset the console applies to each receiver, from reference nodes.",
+   "gridPos": {
+    "x": 0,
+    "y": 28,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "tdoa-prom"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "tdoa_receiver_offset_ns{sim=\"false\"}",
+     "legendFormat": "{{receiver}}"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "ns",
+     "custom": {
+      "lineWidth": 2,
+      "fillOpacity": 0,
+      "showPoints": "never",
+      "spanNulls": 120000
+     },
+     "decimals": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "none"
+    }
+   }
+  },
+  {
+   "id": 11,
+   "type": "timeseries",
+   "title": "CRC errors and untimed packets per hour",
+   "description": "",
+   "gridPos": {
+    "x": 12,
+    "y": 28,
+    "w": 12,
+    "h": 8
+   },
+   "datasource": {
+    "type": "prometheus",
+    "uid": "tdoa-prom"
+   },
+   "targets": [
+    {
+     "refId": "A",
+     "expr": "increase(tdoa_receiver_crc_errors_total{sim=\"false\"}[1h])",
+     "legendFormat": "{{receiver}} CRC"
+    },
+    {
+     "refId": "B",
+     "expr": "increase(tdoa_receiver_untimed_total{sim=\"false\"}[1h])",
+     "legendFormat": "{{receiver}} untimed"
+    }
+   ],
+   "fieldConfig": {
+    "defaults": {
+     "unit": "short",
+     "custom": {
+      "lineWidth": 2,
+      "fillOpacity": 0,
+      "showPoints": "never",
+      "spanNulls": 120000
+     },
+     "decimals": 0,
+     "min": 0
+    },
+    "overrides": []
+   },
+   "options": {
+    "legend": {
+     "displayMode": "list",
+     "placement": "bottom"
+    },
+    "tooltip": {
+     "mode": "multi",
+     "sort": "none"
+    }
+   }
+  }
+ ],
+ "templating": {
+  "list": []
+ }
+}
