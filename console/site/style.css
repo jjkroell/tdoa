@@ -74,3 +74,36 @@ details.sub > summary h3 { display: inline; margin: 0; font-size: 1.05rem; }
 details.sub > .body { padding: 0 0 6px 22px; }
 h4 { font-size: 0.98rem; margin: 14px 0 4px; }
 @media (max-width: 560px) { .toc-actions button { margin: 6px 6px 0 0; } }
+
+/* main page: board picker */
+.boards { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin: 14px 0 10px; }
+a.pick { display: flex; flex-direction: column; gap: 3px; background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+  padding: 12px 14px; color: var(--fg); text-decoration: none; transition: border-color .12s, box-shadow .12s; }
+a.pick:hover { border-color: var(--accent); }
+a.pick.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent) inset; }
+.pick-name { font-weight: 700; font-size: 1.02rem; }
+.pick-full { color: var(--muted); font-size: 0.78rem; line-height: 1.35; }
+.pick-mod { font-size: 0.84rem; line-height: 1.35; margin-top: 4px; }
+.chip { align-self: flex-start; margin-top: 6px; font-size: 0.72rem; font-weight: 600; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
+.chip.ok { color: #1a7f37; border-color: #1a7f37; }
+.chip.ok-ish { color: var(--accent); border-color: var(--accent); }
+@media (prefers-color-scheme: dark) { .chip.ok { color: #4ac26b; border-color: #4ac26b; } }
+.pick-hint { margin: 0; }
+section.board { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px 22px 8px; scroll-margin-top: 12px; }
+section.board .table { background: var(--bg); }
+section.board td:first-child { color: var(--muted); white-space: nowrap; width: 1%; }
+.common { margin-top: 40px; }
+h2.divider { border-top: 1px solid var(--line); padding-top: 22px; }
+section.sub { margin-top: 22px; }
+section.sub h2 { font-size: 1.08rem; }
+[hidden] { display: none !important; }
+.dl { background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; margin: 0 0 12px; }
+.dl a { font-weight: 600; word-break: break-all; }
+.dl-size { font-family: var(--mono); font-size: 0.82rem; color: var(--muted); white-space: nowrap; }
+@media (max-width: 560px) {
+  section.board { padding: 14px 14px 4px; }
+  section.board td { display: block; width: auto; border-bottom: 0; padding: 6px 12px 0; }
+  section.board td:first-child { padding-top: 10px; font-size: 0.78rem; font-weight: 600; }
+  section.board tr { display: block; border-bottom: 1px solid var(--line); padding-bottom: 8px; }
+  section.board tr:last-child { border-bottom: 0; }
+}

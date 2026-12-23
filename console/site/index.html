@@ -8,6 +8,7 @@
 <meta name="description" content="Receiver firmware and tools for locating MeshCore nodes by time difference of arrival.">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
+<script src="index.js" defer></script>
 </head>
 <body>
 <header class="top">
@@ -20,9 +21,9 @@
 </header>
 
 <main class="wrap">
-  <div class="banner"><strong>Status, 21 Dec 2026:</strong> two Wio Tracker L1 receivers (0.1.1) are running about
-    13 m apart, each with a GPS lock and a working timing pulse, and every packet they hear is stamped. The bench test
-    comparing them is under way. The Heltec V4, XIAO ESP32-S3, Station G2 and Heltec V3 builds (0.1.3) have not run on a board yet.</div>
+  <div class="banner"><strong>Status, 23 Dec 2026:</strong> three Wio Tracker L1 receivers run on firmware 0.1.3,
+    each with a GPS lock and a working timing pulse, and every packet they hear is stamped. The first Heltec V4 ran
+    today. The XIAO ESP32-S3, Station G2 and Heltec V3 builds have not run on a board yet.</div>
 
   <section>
     <h2>The idea</h2>
@@ -67,102 +68,263 @@
   </section>
 
   <section>
-    <h2>Hardware</h2>
-    <p>Each receiver is a LoRa board with GPS. Four kinds are supported, and they can be mixed:</p>
+    <h2>What comes next</h2>
+    <p>Done so far: the firmware for five boards, private broker logins for receivers (each limited to its own
+      topic), and an admin-only console that calibrates the receivers and maps the results. Two L1 receivers side by
+      side agree to 0.2 µs on average.</p>
+    <ol>
+      <li>Run the V4, XIAO, Station G2 and V3 builds on real boards, and compare a V4 with an L1 side by side.</li>
+      <li>An overnight bench run to see how timing drifts with temperature.</li>
+      <li>First field cluster: receivers at existing repeater sites with good geometry around known repeaters, plus a
+        few new sites.</li>
+      <li>More reference nodes (repeaters whose positions are known), so every receiver can calibrate.</li>
+    </ol>
+  </section>
+  <section id="choose">
+    <h2>Choose your board</h2>
+    <p>Each receiver is a LoRa board with a GPS. Pick yours to see what to buy, how to prepare it, its firmware and
+      how to set it up. Boards can be mixed on the same network.</p>
+    <nav class="boards" aria-label="Boards">
+      <a class="pick" href="#v4" data-board="v4"><span class="pick-name">Heltec V4</span><span class="pick-full">Heltec WiFi LoRa 32 V4 + L76K GPS</span>
+        <span class="pick-mod">No soldering: the GPS module plugs in</span><span class="chip ok-ish">First board running</span></a>
+      <a class="pick" href="#l1" data-board="l1"><span class="pick-name">Wio Tracker L1</span><span class="pick-full">Seeed Wio Tracker L1 (any model)</span>
+        <span class="pick-mod">One short wire; GPS on board</span><span class="chip ok">Running (3 receivers)</span></a>
+      <a class="pick" href="#xiao" data-board="xiao"><span class="pick-name">XIAO ESP32-S3</span><span class="pick-full">Seeed XIAO ESP32-S3 + Wio-SX1262 kit</span>
+        <span class="pick-mod">Add a GPS module: four wires</span><span class="chip no">Not run on a board yet</span></a>
+      <a class="pick" href="#g2" data-board="g2"><span class="pick-name">Station G2</span><span class="pick-full">B&amp;Q Station G2</span>
+        <span class="pick-mod">GPS on the Grove socket + one wire</span><span class="chip no">Not run on a board yet</span></a>
+      <a class="pick" href="#v3" data-board="v3"><span class="pick-name">Heltec V3</span><span class="pick-full">Heltec WiFi LoRa 32 V3</span>
+        <span class="pick-mod">Add a GPS module: wired by hand</span><span class="chip no">Not run on a board yet</span></a>
+    </nav>
+    <p class="pick-hint muted small">No board chosen yet: everything below is shown for all boards.</p>
+  </section>
+
+  <section class="board" id="v4" data-board="v4">
+    <h2>Heltec WiFi LoRa 32 V4 + L76K GPS</h2>
     <div class="table"><table>
-      <tr><th></th><th>Heltec WiFi LoRa 32 V4 + L76K GPS module</th><th>Seeed Wio Tracker L1</th><th>Seeed XIAO ESP32-S3 + Wio-SX1262 kit</th><th>B&amp;Q Station G2</th></tr>
-      <tr><td>Buy</td><td>Standard V4 (863–928 MHz, <em>not</em> the V4-R8) and an L76K module that plugs into its
-        GNSS connector. They are usually sold separately.</td><td>Any model (Lite, standard, Pro, E-Ink): all have the GPS on board.</td><td>The kit (under $20) plus a small GPS module that brings out its PPS pin.</td><td>The G2 plus a GPS module for its Grove socket that also brings out PPS.</td></tr>
-      <tr><td>Modification</td><td>None</td><td>One wire (below)</td><td>Wire the GPS module: four wires (below)</td><td>GPS on the Grove socket, plus one PPS wire (below)</td></tr>
-      <tr><td>Timer resolution</td><td>12.5 ns</td><td>62.5 ns (still far finer than the radio's scatter)</td><td>12.5 ns</td><td>12.5 ns</td></tr>
-      <tr><td>Sends data by</td><td>Wi-Fi to MQTT, or USB</td><td>USB only. A small computer such as a Pi Zero 2 W
-        passes it on.</td><td>Wi-Fi to MQTT, or USB</td><td>Wi-Fi to MQTT, or USB</td></tr>
-      <tr><td>Firmware file</td><td><code>tdoa-receiver-0.1.3-v4-full.bin</code></td><td><code>tdoa-receiver-0.1.3-l1.uf2</code></td><td><code>tdoa-receiver-0.1.3-xiao-s3-full.bin</code></td><td><code>tdoa-receiver-0.1.3-station-g2-full.bin</code></td></tr>
+      <tr><td>Buy</td><td>The standard V4 (863–928 MHz, <em>not</em> the V4-R8) and Heltec's L76K GNSS module, which plugs into its GNSS connector. They are usually sold separately.</td></tr>
+      <tr><td>Modification</td><td>None</td></tr>
+      <tr><td>Timer resolution</td><td>12.5 ns</td></tr>
+      <tr><td>Sends data by</td><td>Wi-Fi to MQTT, or USB</td></tr>
+      <tr><td>Status</td><td>The first V4 ran on 23 Dec 2026: flashing, the setup hotspot, the broker login and the GPS timing pulse all work. Its packet timing has not been compared with an L1 yet.</td></tr>
     </table></div>
-    <p>Each receiver needs a LoRa antenna and a clear view of the sky for GPS.</p>
+    <h3>Preparing it</h3>
+    <p>Plug the L76K module into the V4's GNSS connector with its cable. Its timing pulse arrives on GPIO41, so no wire is needed. Attach the LoRa antenna and the GPS antenna <strong>before</strong> powering it up: never run it without the LoRa antenna.</p>
+    <h3>Firmware</h3>
+    <!-- dl:v4 -->
+    <div class="dl"><a href="files/tdoa-receiver-0.1.3-v4-full.bin" download>tdoa-receiver-0.1.3-v4-full.bin</a> <span class="dl-size">1.07 MB</span>
+      <div class="muted small">Heltec V4 firmware, complete image: write at address 0x0</div>
+      <div class="hash">SHA-256 8f6e5a8f3acd7a20dc1ddbb2142b69b33a5edc8f6b432cf62c12ff318c5de1d5</div></div>    <!-- /dl:v4 -->
+    <h3>Flashing and setup</h3>
+    <ol class="steps">
+      <li>Plug the board into a computer by USB. Open the web flasher at <a href="https://espressif.github.io/esptool-js/">espressif.github.io/esptool-js</a> in Chrome or Edge and click
+        Connect. Set the flash address to <code>0x0</code>, choose <code>tdoa-receiver-…-v4-full.bin</code> and click Program. This replaces
+        MeshCore and erases saved settings. If it won't connect, hold BOOT while plugging it in.</li>
+      <li>When it finishes ("Hard resetting via RTS pin"), press RST once: the board does not always restart by itself.</li>
+      <li>With no Wi-Fi saved it opens an open Wi-Fi hotspot named <code>TDOA-rx-…</code> for 10 minutes. The screen stays blank; the LED starts blinking once a second when the GPS time is locked.
+        No hotspot after flashing? Press RST (reset) once.</li>
+      <li>Join the hotspot from a phone. Some phones open the setup page by themselves; if yours doesn't, open the
+        browser and go to <code>http://192.168.4.1</code>.</li>
+      <li>Enter your Wi-Fi network (2.4 GHz) and its password, the receiver id and the broker password from the console,
+        then Save. The broker address is filled in already. Passwords are never shown back. The receiver restarts,
+        joins your Wi-Fi and the hotspot closes. To open it again later, hold BOOT for 3 seconds while it runs.</li>
+      <li>Or set it over USB at 115200 baud instead: <code>set id …</code>, <code>set wifi.ssid …</code>,
+        <code>set wifi.pass …</code>, <code>set mqtt.uri …</code>, <code>set mqtt.user …</code>, <code>set mqtt.pass …</code>,
+        then <code>reboot</code>.</li>
+    </ol>
+    <h3>Checking it works</h3>
+    <p>Over USB, type <code>status</code> to check health and <code>show</code> to list the settings (passwords are
+      hidden). Once the GPS has a fix, <code>pulses</code> counts up once a second and <code>locked</code> turns true.
+      A brand-new GPS knows nothing about the satellites yet, so give it a clear view of the sky for its first fix:
+      indoors away from a window it may never lock. On the V4 the LED blinks once a second when time is locked. Packets are only reported while time is locked. The radio
+      defaults to the mesh's settings (909.0 MHz, 62.5 kHz, SF7, CR5).</p>
+    <p>In the console the new receiver starts switched off. Turn it on once it shows a steady lock, a sensible
+      crystal figure and some packets.</p>
+  </section>
 
-    <h3>XIAO ESP32-S3: adding the GPS</h3>
-    <p>Same program as the V4, with the XIAO's pins. Wire a GPS module's <strong>PPS</strong> to <strong>D0</strong>,
-      its <strong>TX</strong> to <strong>D7</strong>, and power it from <strong>3V3</strong> and <strong>GND</strong>
-      (its RX to D6 is optional). Use a module that takes 3.3 V and brings PPS out as a real pin. Details in the
-      README and on the <a href="notes.html#xiao-s3">questions page</a>.</p>
-
-    <h3>Station G2: adding the GPS</h3>
-    <p>Same program as the V4, with the G2's pins and the radio's boosted receive gain off (the G2 has its own
-      receive amplifier). Plug a GPS module into the <strong>Grove socket</strong> (its TX to GPIO7), and run one
-      extra wire from its <strong>PPS</strong> to <strong>GPIO16</strong>, because the socket carries no timing
-      pulse. Another free pin can be used with <code>set pps.pin</code>. Details in the README on <a href="https://github.com/jjkroell/tdoa">GitHub</a> (private for now) and on the
-      <a href="notes.html#station-g2">questions page</a>.</p>
-
-    <h3>Heltec V3: adding the GPS</h3>
-    <p>Same program as the V4, with the V3's pins (the radio is wired the same; the V3 has no extra receive
-      amplifier). The V3 has no GNSS connector, so wire a GPS module by hand: its <strong>TX</strong> to
-      <strong>GPIO47</strong>, power from <strong>Ve</strong> or <strong>3V3</strong> and <strong>GND</strong>, and its
-      <strong>PPS</strong> to <strong>GPIO33</strong> (another free pin can be used with <code>set pps.pin</code>).
-      Use a module that takes 3.3 V and brings PPS out as a real pin. Firmware file
-      <code>tdoa-receiver-0.1.3-v3-full.bin</code>, written at address 0x0 like the V4's. Not run on a board yet.</p>
-
-    <h3>L1: the one-wire modification</h3>
+  <section class="board" id="l1" data-board="l1">
+    <h2>Seeed Wio Tracker L1 (any model)</h2>
+    <div class="table"><table>
+      <tr><td>Buy</td><td>Any model (Lite, standard, Pro, E-Ink): all have the GPS on board. Plus a small computer to pass its data on, such as a Raspberry Pi Zero 2 W.</td></tr>
+      <tr><td>Modification</td><td>One wire (below)</td></tr>
+      <tr><td>Timer resolution</td><td>62.5 ns (still far finer than the radio's scatter)</td></tr>
+      <tr><td>Sends data by</td><td>USB only. The small computer it is plugged into runs <code>forward.py</code>, which passes its packets to the broker.</td></tr>
+      <tr><td>Status</td><td>Proven: three L1 receivers run on firmware 0.1.3, and two side by side agree to 0.2 µs on average.</td></tr>
+    </table></div>
+    <h3>Preparing it: the one-wire modification</h3>
     <p>The L1's GPS chip (L76KB) produces the timing pulse, but on the board it only reaches test pad
       <strong>TP14</strong>. Solder a short, thin wire from TP14 to the <strong>P0.29</strong> pin of the 8-pin
       "User Interface" header <strong>J6</strong>. P0.02 on the same header also works; type <code>set pps.pin 2</code>
       if you use it. On the first board, check both points with a meter against the schematic before soldering.
       Without the wire, the board still receives packets but won't report them, because it has no time to stamp them with.</p>
-  </section>
-
-  <section>
-    <h2>Downloads</h2>
-    <div class="table"><table>
-      <tr><th>File</th><th>What it is</th><th>Size</th></tr>
-      <tr><td><a href="files/tdoa-receiver-0.1.3-v4-full.bin" download>tdoa-receiver-0.1.3-v4-full.bin</a><div class="hash">SHA-256 8f6e5a8f3acd7a20dc1ddbb2142b69b33a5edc8f6b432cf62c12ff318c5de1d5</div></td><td>Heltec V4 firmware, complete image: write at address 0x0</td><td class="n">1.07 MB</td></tr>
-      <tr><td><a href="files/tdoa-receiver-0.1.3-v3-full.bin" download>tdoa-receiver-0.1.3-v3-full.bin</a><div class="hash">SHA-256 9fef7a9db4db0be85ecd2b663c57008610d020a69527f35b9408fbd1a941b27a</div></td><td>Heltec V3 firmware (add a GPS module, PPS wired by hand), complete image: write at address 0x0</td><td class="n">1.06 MB</td></tr>
-      <tr><td><a href="files/tdoa-receiver-0.1.3-xiao-s3-full.bin" download>tdoa-receiver-0.1.3-xiao-s3-full.bin</a><div class="hash">SHA-256 2eb050b993b2f777eee4fff2dbc9d0f8dffb25ceba41f079cb8041b730cb5b3c</div></td><td>XIAO ESP32-S3 + Wio-SX1262 firmware (add a GPS module), complete image: write at address 0x0</td><td class="n">1.07 MB</td></tr>
-      <tr><td><a href="files/tdoa-receiver-0.1.3-station-g2-full.bin" download>tdoa-receiver-0.1.3-station-g2-full.bin</a><div class="hash">SHA-256 2d1ae65fa65c3014614fcda0819332205ee808e729f954c7c81d8052e4bfa7a1</div></td><td>Station G2 firmware (add a GPS module and one PPS wire), complete image: write at address 0x0</td><td class="n">1.08 MB</td></tr>
-      <tr><td><a href="files/tdoa-receiver-0.1.3-l1.uf2" download>tdoa-receiver-0.1.3-l1.uf2</a><div class="hash">SHA-256 b6d51f5879f894702996f3d46690fc8e0c95d6f0d243c409e3373a3b14a750be</div></td><td>Wio Tracker L1 firmware (any model): copy onto the board&#x27;s USB drive</td><td class="n">244.0 KB</td></tr>
-    </table></div>
-    <p>Everything else is on GitHub at <a href="https://github.com/jjkroell/tdoa">github.com/jjkroell/tdoa</a>:
-      the firmware source, <code>forward.py</code> (the program that runs on the computer an L1 is plugged into and
-      passes its packets to the broker), the bench test tools, and the setup instructions.
-      <strong>The repository is private for now</strong>, so the link only works for people who have been given access.</p>
-  </section>
-
-  <section>
-    <h2>Flashing and setup</h2>
-    <h3>Heltec V4</h3>
-    <ol class="steps">
-      <li>Attach the LoRa antenna and the GPS module first.</li>
-      <li>Write <code>tdoa-receiver-0.1.3-v4-full.bin</code> at address <code>0x0</code> with any ESP32-S3 flasher,
-        for example the web flasher at <a href="https://espressif.github.io/esptool-js/">espressif.github.io/esptool-js</a>.
-        This replaces MeshCore and erases saved settings. When it finishes ("Hard resetting via RTS pin"), press
-        RST once: the board does not always restart by itself. It shows nothing on its screen or LED while it runs.</li>
-      <li>Power it up. With no Wi-Fi saved it opens an open Wi-Fi hotspot named <code>TDOA-rx-…</code> for 10 minutes.
-        Join it from a phone. Some phones open the setup page by themselves; if yours doesn't, open the browser and go
-        to <code>http://192.168.4.1</code>. No hotspot? Press RST once. Enter the Wi-Fi network and
-        password, the receiver id and the broker password from the console, then Save. Passwords are never shown back.
-        To open the hotspot again later, hold BOOT for 3 seconds.</li>
-      <li>Or over USB at 115200 baud: <code>set id …</code>, <code>set wifi.ssid …</code>, <code>set wifi.pass …</code>,
-        <code>set mqtt.uri …</code>, <code>set mqtt.user …</code>, <code>set mqtt.pass …</code>, then <code>reboot</code>.
-        USB alone is enough for the bench test.</li>
-    </ol>
-    <h3>Wio Tracker L1</h3>
+    <h3>Firmware</h3>
+    <!-- dl:l1 -->
+    <div class="dl"><a href="files/tdoa-receiver-0.1.3-l1.uf2" download>tdoa-receiver-0.1.3-l1.uf2</a> <span class="dl-size">244.0 KB</span>
+      <div class="muted small">Wio Tracker L1 firmware (any model): copy onto the board&#x27;s USB drive</div>
+      <div class="hash">SHA-256 b6d51f5879f894702996f3d46690fc8e0c95d6f0d243c409e3373a3b14a750be</div></div>    <!-- /dl:l1 -->
+    <h3>Flashing and setup</h3>
     <ol class="steps">
       <li>Make the one-wire modification, then attach both antennas.</li>
-      <li>Double-tap the reset button. A USB drive appears; copy <code>tdoa-receiver-0.1.3-l1.uf2</code> onto it.
+      <li>Double-tap the reset button. A USB drive appears; copy <code>tdoa-receiver-…-l1.uf2</code> onto it.
         To go back, copy a MeshCore <code>.uf2</code> the same way.</li>
-      <li>In a serial terminal type <code>set id rx2</code>, then <code>reboot</code>.</li>
-      <li>The L1 has no Wi-Fi, so at a site it is plugged into a small computer (a Raspberry Pi is enough) that runs
-        <code>forward.py</code>. That program and its setup instructions are in the
-        <a href="https://github.com/jjkroell/tdoa">GitHub repository</a>, which is private for now.</li>
+      <li>Plug it into the small computer. One command there, <code>firmware/tools/install-forwarder.sh</code>, sets its
+        id, installs <code>forward.py</code> as a service that starts at boot, stores the broker password and checks the
+        login. The script and its instructions are in the <a href="https://github.com/jjkroell/tdoa">GitHub repository</a>,
+        which is private for now.</li>
     </ol>
-    <h3>Both</h3>
-    <p>Type <code>status</code> to check health, and <code>show</code> to list the settings (passwords are hidden).
-      The radio defaults to the mesh's settings (909.0 MHz, 62.5 kHz, SF7, CR5). Once the GPS has a fix,
-      <code>pulses</code> counts up once a second and <code>locked</code> turns true. A brand-new GPS knows nothing
-      about the satellites yet, so give it a clear view of the sky for its first fix. On the V4 the LED blinks once a
-      second; on the L1 it is the user LED. Packets are only reported while time is locked.</p>
+    <h3>Checking it works</h3>
+    <p>Over USB, type <code>status</code> to check health and <code>show</code> to list the settings (passwords are
+      hidden). Once the GPS has a fix, <code>pulses</code> counts up once a second and <code>locked</code> turns true.
+      A brand-new GPS knows nothing about the satellites yet, so give it a clear view of the sky for its first fix:
+      indoors away from a window it may never lock. On the L1 the user LED blinks once a second when time is locked. Packets are only reported while time is locked. The radio
+      defaults to the mesh's settings (909.0 MHz, 62.5 kHz, SF7, CR5).</p>
+    <p>In the console the new receiver starts switched off. Turn it on once it shows a steady lock, a sensible
+      crystal figure and some packets.</p>
   </section>
 
-  <section>
+  <section class="board" id="xiao" data-board="xiao">
+    <h2>Seeed XIAO ESP32-S3 + Wio-SX1262 kit</h2>
+    <div class="table"><table>
+      <tr><td>Buy</td><td>The XIAO ESP32-S3 + Wio-SX1262 kit (under $20) plus a small GPS module that runs on 3.3 V and brings out its PPS (timing pulse) pin.</td></tr>
+      <tr><td>Modification</td><td>Wire the GPS module: four wires (below)</td></tr>
+      <tr><td>Timer resolution</td><td>12.5 ns</td></tr>
+      <tr><td>Sends data by</td><td>Wi-Fi to MQTT, or USB</td></tr>
+      <tr><td>Status</td><td>Builds, but has not run on a board yet.</td></tr>
+    </table></div>
+    <h3>Preparing it: adding the GPS</h3>
+    <p>Wire the GPS module's <strong>PPS</strong> to <strong>D0</strong>, its <strong>TX</strong> to <strong>D7</strong>,
+      and power it from <strong>3V3</strong> and <strong>GND</strong> (its RX to D6 is optional). Use a module that
+      takes 3.3 V and brings PPS out as a real pin. More on the <a href="notes.html#xiao-s3">questions page</a>.</p>
+    <h3>Firmware</h3>
+    <!-- dl:xiao -->
+    <div class="dl"><a href="files/tdoa-receiver-0.1.3-xiao-s3-full.bin" download>tdoa-receiver-0.1.3-xiao-s3-full.bin</a> <span class="dl-size">1.07 MB</span>
+      <div class="muted small">XIAO ESP32-S3 + Wio-SX1262 firmware (add a GPS module), complete image: write at address 0x0</div>
+      <div class="hash">SHA-256 2eb050b993b2f777eee4fff2dbc9d0f8dffb25ceba41f079cb8041b730cb5b3c</div></div>    <!-- /dl:xiao -->
+    <h3>Flashing and setup</h3>
+    <ol class="steps">
+      <li>Plug the board into a computer by USB. Open the web flasher at <a href="https://espressif.github.io/esptool-js/">espressif.github.io/esptool-js</a> in Chrome or Edge and click
+        Connect. Set the flash address to <code>0x0</code>, choose <code>tdoa-receiver-…-xiao-s3-full.bin</code> and click Program. This replaces
+        MeshCore and erases saved settings. If it will not take a flash, hold BOOT while plugging in USB.</li>
+      <li>When it finishes ("Hard resetting via RTS pin"), press RST once: the board does not always restart by itself.</li>
+      <li>With no Wi-Fi saved it opens an open Wi-Fi hotspot named <code>TDOA-rx-…</code> for 10 minutes. The XIAO has no status light for this, so the hotspot is the sign it started.
+        No hotspot after flashing? Press RST (reset) once.</li>
+      <li>Join the hotspot from a phone. Some phones open the setup page by themselves; if yours doesn't, open the
+        browser and go to <code>http://192.168.4.1</code>.</li>
+      <li>Enter your Wi-Fi network (2.4 GHz) and its password, the receiver id and the broker password from the console,
+        then Save. The broker address is filled in already. Passwords are never shown back. The receiver restarts,
+        joins your Wi-Fi and the hotspot closes. To open it again later, hold BOOT for 3 seconds while it runs.</li>
+      <li>Or set it over USB at 115200 baud instead: <code>set id …</code>, <code>set wifi.ssid …</code>,
+        <code>set wifi.pass …</code>, <code>set mqtt.uri …</code>, <code>set mqtt.user …</code>, <code>set mqtt.pass …</code>,
+        then <code>reboot</code>.</li>
+    </ol>
+    <h3>Checking it works</h3>
+    <p>Over USB, type <code>status</code> to check health and <code>show</code> to list the settings (passwords are
+      hidden). Once the GPS has a fix, <code>pulses</code> counts up once a second and <code>locked</code> turns true.
+      A brand-new GPS knows nothing about the satellites yet, so give it a clear view of the sky for its first fix:
+      indoors away from a window it may never lock.  Packets are only reported while time is locked. The radio
+      defaults to the mesh's settings (909.0 MHz, 62.5 kHz, SF7, CR5).</p>
+    <p>In the console the new receiver starts switched off. Turn it on once it shows a steady lock, a sensible
+      crystal figure and some packets.</p>
+  </section>
+
+  <section class="board" id="g2" data-board="g2">
+    <h2>B&amp;Q Station G2</h2>
+    <div class="table"><table>
+      <tr><td>Buy</td><td>The Station G2 plus a GPS module for its Grove socket that also brings out its PPS (timing pulse) pin.</td></tr>
+      <tr><td>Modification</td><td>GPS on the Grove socket, plus one PPS wire (below)</td></tr>
+      <tr><td>Timer resolution</td><td>12.5 ns</td></tr>
+      <tr><td>Sends data by</td><td>Wi-Fi to MQTT, or USB</td></tr>
+      <tr><td>Status</td><td>Builds, but has not run on a board yet.</td></tr>
+    </table></div>
+    <h3>Preparing it: adding the GPS</h3>
+    <p>Plug the GPS module into the <strong>Grove socket</strong> (its TX to GPIO7), and run one extra wire from its
+      <strong>PPS</strong> to <strong>GPIO16</strong>, because the socket carries no timing pulse. Another free pin can
+      be used with <code>set pps.pin</code>. The firmware keeps the radio's boosted receive gain off, because the G2 has
+      its own receive amplifier. More on the <a href="notes.html#station-g2">questions page</a>.</p>
+    <h3>Firmware</h3>
+    <!-- dl:g2 -->
+    <div class="dl"><a href="files/tdoa-receiver-0.1.3-station-g2-full.bin" download>tdoa-receiver-0.1.3-station-g2-full.bin</a> <span class="dl-size">1.08 MB</span>
+      <div class="muted small">Station G2 firmware (add a GPS module and one PPS wire), complete image: write at address 0x0</div>
+      <div class="hash">SHA-256 2d1ae65fa65c3014614fcda0819332205ee808e729f954c7c81d8052e4bfa7a1</div></div>    <!-- /dl:g2 -->
+    <h3>Flashing and setup</h3>
+    <ol class="steps">
+      <li>Plug the board into a computer by USB. Open the web flasher at <a href="https://espressif.github.io/esptool-js/">espressif.github.io/esptool-js</a> in Chrome or Edge and click
+        Connect. Set the flash address to <code>0x0</code>, choose <code>tdoa-receiver-…-station-g2-full.bin</code> and click Program. This replaces
+        MeshCore and erases saved settings. If it won't connect, hold the program button while plugging it in.</li>
+      <li>When it finishes ("Hard resetting via RTS pin"), press RST once: the board does not always restart by itself.</li>
+      <li>With no Wi-Fi saved it opens an open Wi-Fi hotspot named <code>TDOA-rx-…</code> for 10 minutes. The hotspot is the sign it started.
+        No hotspot after flashing? Press RST (reset) once.</li>
+      <li>Join the hotspot from a phone. Some phones open the setup page by themselves; if yours doesn't, open the
+        browser and go to <code>http://192.168.4.1</code>.</li>
+      <li>Enter your Wi-Fi network (2.4 GHz) and its password, the receiver id and the broker password from the console,
+        then Save. The broker address is filled in already. Passwords are never shown back. The receiver restarts,
+        joins your Wi-Fi and the hotspot closes. To open it again later, hold BOOT for 3 seconds while it runs.</li>
+      <li>Or set it over USB at 115200 baud instead: <code>set id …</code>, <code>set wifi.ssid …</code>,
+        <code>set wifi.pass …</code>, <code>set mqtt.uri …</code>, <code>set mqtt.user …</code>, <code>set mqtt.pass …</code>,
+        then <code>reboot</code>.</li>
+    </ol>
+    <h3>Checking it works</h3>
+    <p>Over USB, type <code>status</code> to check health and <code>show</code> to list the settings (passwords are
+      hidden). Once the GPS has a fix, <code>pulses</code> counts up once a second and <code>locked</code> turns true.
+      A brand-new GPS knows nothing about the satellites yet, so give it a clear view of the sky for its first fix:
+      indoors away from a window it may never lock.  Packets are only reported while time is locked. The radio
+      defaults to the mesh's settings (909.0 MHz, 62.5 kHz, SF7, CR5).</p>
+    <p>In the console the new receiver starts switched off. Turn it on once it shows a steady lock, a sensible
+      crystal figure and some packets.</p>
+  </section>
+
+  <section class="board" id="v3" data-board="v3">
+    <h2>Heltec WiFi LoRa 32 V3</h2>
+    <div class="table"><table>
+      <tr><td>Buy</td><td>A Heltec V3 plus a GPS module that runs on 3.3 V and brings out its PPS (timing pulse) pin.</td></tr>
+      <tr><td>Modification</td><td>Wire the GPS module by hand (below)</td></tr>
+      <tr><td>Timer resolution</td><td>12.5 ns</td></tr>
+      <tr><td>Sends data by</td><td>Wi-Fi to MQTT, or USB</td></tr>
+      <tr><td>Status</td><td>Builds, but has not run on a board yet.</td></tr>
+    </table></div>
+    <h3>Preparing it: adding the GPS</h3>
+    <p>The V3 has no GNSS connector, so wire a GPS module by hand: its <strong>TX</strong> to <strong>GPIO47</strong>,
+      power from <strong>Ve</strong> or <strong>3V3</strong> and <strong>GND</strong>, and its <strong>PPS</strong> to
+      <strong>GPIO33</strong> (another free pin can be used with <code>set pps.pin</code>). Use a module that takes
+      3.3 V and brings PPS out as a real pin. The radio is wired as on the V4; the V3 has no extra receive amplifier.</p>
+    <h3>Firmware</h3>
+    <!-- dl:v3 -->
+    <div class="dl"><a href="files/tdoa-receiver-0.1.3-v3-full.bin" download>tdoa-receiver-0.1.3-v3-full.bin</a> <span class="dl-size">1.06 MB</span>
+      <div class="muted small">Heltec V3 firmware (add a GPS module, PPS wired by hand), complete image: write at address 0x0</div>
+      <div class="hash">SHA-256 9fef7a9db4db0be85ecd2b663c57008610d020a69527f35b9408fbd1a941b27a</div></div>    <!-- /dl:v3 -->
+    <h3>Flashing and setup</h3>
+    <ol class="steps">
+      <li>Plug the board into a computer by USB. Open the web flasher at <a href="https://espressif.github.io/esptool-js/">espressif.github.io/esptool-js</a> in Chrome or Edge and click
+        Connect. Set the flash address to <code>0x0</code>, choose <code>tdoa-receiver-…-v3-full.bin</code> and click Program. This replaces
+        MeshCore and erases saved settings. Its USB goes through a USB-serial chip (CP2102): on Windows it may need the CP210x driver from Silicon Labs.</li>
+      <li>When it finishes ("Hard resetting via RTS pin"), press RST once: the board does not always restart by itself.</li>
+      <li>With no Wi-Fi saved it opens an open Wi-Fi hotspot named <code>TDOA-rx-…</code> for 10 minutes. The screen stays blank; the LED starts blinking once a second when the GPS time is locked.
+        No hotspot after flashing? Press RST (reset) once.</li>
+      <li>Join the hotspot from a phone. Some phones open the setup page by themselves; if yours doesn't, open the
+        browser and go to <code>http://192.168.4.1</code>.</li>
+      <li>Enter your Wi-Fi network (2.4 GHz) and its password, the receiver id and the broker password from the console,
+        then Save. The broker address is filled in already. Passwords are never shown back. The receiver restarts,
+        joins your Wi-Fi and the hotspot closes. To open it again later, hold BOOT for 3 seconds while it runs.</li>
+      <li>Or set it over USB at 115200 baud instead: <code>set id …</code>, <code>set wifi.ssid …</code>,
+        <code>set wifi.pass …</code>, <code>set mqtt.uri …</code>, <code>set mqtt.user …</code>, <code>set mqtt.pass …</code>,
+        then <code>reboot</code>.</li>
+    </ol>
+    <h3>Checking it works</h3>
+    <p>Over USB, type <code>status</code> to check health and <code>show</code> to list the settings (passwords are
+      hidden). Once the GPS has a fix, <code>pulses</code> counts up once a second and <code>locked</code> turns true.
+      A brand-new GPS knows nothing about the satellites yet, so give it a clear view of the sky for its first fix:
+      indoors away from a window it may never lock. On the V3 the LED blinks once a second when time is locked. Packets are only reported while time is locked. The radio
+      defaults to the mesh's settings (909.0 MHz, 62.5 kHz, SF7, CR5).</p>
+    <p>In the console the new receiver starts switched off. Turn it on once it shows a steady lock, a sensible
+      crystal figure and some packets.</p>
+  </section>
+
+  <div class="common">
+    <h2 class="divider">For every board</h2>
+    <p>The firmware source, <code>forward.py</code>, the bench test tools and the full setup instructions are on GitHub at
+      <a href="https://github.com/jjkroell/tdoa">github.com/jjkroell/tdoa</a>. <strong>The repository is private for
+      now</strong>, so the link only works for people who have been given access.</p>
+  <section class="sub">
     <h2>What a receiver reports</h2>
     <p>On the first L1 test, the time from a packet's header to its end matched the calculated LoRa airtime for every
       packet, and packets of the same length agreed with each other to about 1 µs.</p>
@@ -181,7 +343,7 @@
       admins only.</p>
   </section>
 
-  <section>
+  <section class="sub">
     <h2>First test: on the bench</h2>
     <p>Before any field sites, put two or three receivers side by side. They hear every packet at the same moment, so
       any time difference between them comes from the equipment, not the signal path.</p>
@@ -199,17 +361,7 @@
       33 ns per Hz, that can be measured and corrected. Mixing a V4 and an L1 also measures the difference between the two boards.</p>
   </section>
 
-  <section>
-    <h2>What comes next</h2>
-    <ol>
-      <li>Bench test on real boards. Fix whatever it shows.</li>
-      <li>Private broker logins for receivers, each limited to its own topic.</li>
-      <li>First field cluster: receivers at existing repeater sites with good geometry around known repeaters, plus a
-        few new sites.</li>
-      <li>Calibrate the receivers on known repeaters, then the location solver.</li>
-      <li>An admin-only map of the results.</li>
-    </ol>
-  </section>
+  </div>
 </main>
 
 <footer>
