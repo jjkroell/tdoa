@@ -10,9 +10,11 @@ Five boards are supported: the four below, and the Heltec V3 with a GPS module w
 | GPS pulse | GPIO41 via the GNSS connector, no mod | **one wire: TP14 -> J6 P0.29** (see below) | **GPS module wired by hand**: PPS -> D0 (see below) | GPS on the Grove socket **plus one PPS wire** -> GPIO16 (see below) |
 | timer | 80 MHz (12.5 ns a tick) | 16 MHz (62.5 ns a tick) | 80 MHz (12.5 ns a tick) | 80 MHz (12.5 ns a tick) |
 | output | USB, and Wi-Fi/MQTT | USB only: run `tools/forward.py` on a Pi at the site | USB, and Wi-Fi/MQTT | USB, and Wi-Fi/MQTT |
-| flash file | `tdoa-receiver-0.1.3-v4-full.bin` | `tdoa-receiver-0.1.1-l1.uf2` | `tdoa-receiver-0.1.3-xiao-s3-full.bin` | `tdoa-receiver-0.1.3-station-g2-full.bin` |
+| flash file | `tdoa-receiver-0.1.3-v4-full.bin` | `tdoa-receiver-0.1.3-l1.uf2` | `tdoa-receiver-0.1.3-xiao-s3-full.bin` | `tdoa-receiver-0.1.3-station-g2-full.bin` |
 
-**Status: the L1 version (0.1.1) has run on a real board (an L1 Lite, 20 Dec 2026): GPS lock, timing pulse
+**All boards share one version number (`src/version.h`), now 0.1.3.**
+
+**Status: the L1 version (0.1.1; 0.1.3 is the same L1 code) has run on a real board (an L1 Lite, 20 Dec 2026): GPS lock, timing pulse
 accepted every second, every packet stamped at both header and end. The V4, XIAO, Station G2 and V3 versions have not run on a board yet; all build.**
 
 ## Build and flash
@@ -28,7 +30,7 @@ plugging in if it will not connect).
 V3: or write `tdoa-receiver-0.1.3-v3-full.bin` at address 0x0 the same way. Its USB goes through a
 USB-serial chip (CP2102), so it appears as `/dev/ttyUSB0` (Windows: a COM port; may need the CP210x driver).
 V4: or write `tdoa-receiver-0.1.3-v4-full.bin` at address 0x0 with any ESP32-S3 flasher (this erases saved settings).
-L1: or double-tap reset so a USB drive appears and copy `tdoa-receiver-0.1.1-l1.uf2` onto it. This replaces
+L1: or double-tap reset so a USB drive appears and copy `tdoa-receiver-0.1.3-l1.uf2` onto it. This replaces
 MeshCore; copy a MeshCore .uf2 back the same way to undo.
 Attach the LoRa antenna before powering up.
 
