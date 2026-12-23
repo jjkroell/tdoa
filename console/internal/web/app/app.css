@@ -223,7 +223,7 @@ table.t td.r, table.t th.r { text-align: right; }
 .modal-card { background: var(--panel); border: 1px solid var(--line2); border-radius: 14px; padding: 22px; width: min(440px, 92vw); box-shadow: 0 40px 90px rgba(0,0,0,.6); }
 .modal-card h3 { margin-top: 0; color: var(--text); text-transform: none; letter-spacing: 0; font-size: 17px; }
 .modal-card label { display: block; font-size: 12.5px; color: var(--muted); margin: 10px 0; }
-.modal-card label input { display: block; width: 100%; margin-top: 5px; }
+.modal-card label input, .modal-card label select { display: block; width: 100%; margin-top: 5px; }
 .modal-card .row { display: flex; gap: 10px; justify-content: flex-end; margin-top: 16px; }
 .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%) translateY(120px); z-index: 2100; background: var(--panel2); border: 1px solid var(--line2); padding: 10px 16px; border-radius: 10px; transition: transform .25s; max-width: 80vw; }
 .toast.show { transform: translateX(-50%); }
@@ -278,3 +278,7 @@ pre.creds { background: var(--bg2, rgba(127,127,127,.12)); padding: 8px 10px; bo
 .modal-card label.choice > span:first-child { color: var(--text); font-size: 14px; }
 .modal-card label.choice:has(input:checked) { border-color: var(--violet); }
 .modal-card label span input { display: inline-block; width: auto; margin: 0 6px 0 0; vertical-align: middle; }
+.modal-card:has(> div > .wide), .modal-card:has(> .wide) { width: min(680px, 94vw); max-height: 92vh; overflow-y: auto; }
+textarea.email-preview { width: 100%; font-family: var(--mono); font-size: 12px; line-height: 1.45; resize: vertical; white-space: pre-wrap; }
+.modal-card details.self-setup { margin-top: 14px; }
+.modal-card details.self-setup summary { cursor: pointer; color: var(--muted); font-size: 13px; }

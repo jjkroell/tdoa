@@ -1269,25 +1269,125 @@
         h("button", { class: "btn primary", onclick: issue }, r.login ? "New password" : "Make a login"))));
   }
 
+  // ---------- setup email for a receiver's owner ----------
+  // Plain text, written for someone setting up their first receiver from scratch. Never contains
+  // the password: that goes to them separately.
+  const REPO = "https://github.com/jjkroell/tdoa";
+  const README = REPO + "/blob/main/firmware/README.md";
+  const BOARDS = {
+    l1: { name: "Seeed Wio Tracker L1 (any model)", file: "l1.uf2" },
+    v4: { name: "Heltec WiFi LoRa 32 V4 with the Heltec L76K GNSS module", file: "v4-full.bin" },
+    v3: { name: "Heltec WiFi LoRa 32 V3 with a GPS module", file: "v3-full.bin" },
+    xiao: { name: "Seeed XIAO ESP32-S3 + Wio-SX1262 kit with a GPS module", file: "xiao-s3-full.bin" },
+    g2: { name: "B&Q Station G2 with a Grove GPS module", file: "station-g2-full.bin" },
+  };
+
+  function setupEmail(board, c) {
+    const site = location.origin, b = BOARDS[board], L = [];
+    const step = (n, title, ...lines) => L.push(`${n}. ${title}`, ...lines, "");
+    L.push("Hi,", "",
+      "Thanks for hosting a receiver for the MeshCore TDOA project. It listens to MeshCore radio traffic and records exactly when each packet arrives, using GPS time. Several receivers together can work out where a node without GPS is. It only listens: it never transmits on LoRa.", "",
+      "YOUR RECEIVER",
+      `  Board: ${b.name}`,
+      `  Receiver id: ${c.id}`,
+      "  Password: I'll send it to you separately. Keep it private: it is what lets your receiver send data in.", "");
+    if (board === "l1") {
+      L.push("WHAT YOU NEED",
+        "- The Wio Tracker L1 with its LoRa antenna and GPS antenna",
+        "- A soldering iron and a short piece of thin wire (step 2)",
+        "- A small Linux computer that stays on, with internet. A Raspberry Pi Zero 2 W running Raspberry Pi OS is plenty.",
+        "- A USB cable that carries data (some cables only charge)", "");
+      step(1, "Accept the GitHub invite",
+        "You'll get an email from GitHub inviting you to the jjkroell/tdoa repository. Accept it: the setup program and the full instructions are there.");
+      step(2, "Add the timing wire",
+        "The L1's GPS gives a timing pulse once a second, but on the board it only reaches a test pad. Solder a short thin wire from test pad TP14 to the P0.29 pin of the 8-pin header J6.",
+        `Details: ${README}#l1-the-one-wire-mod`);
+      step(3, "Flash the receiver firmware",
+        "Attach both antennas first. Never power it without the LoRa antenna.",
+        `Download the newest tdoa-receiver-...-${b.file} from the Downloads list at ${site}/`,
+        "Plug the L1 into a computer and double-tap its reset button: a USB drive appears. Copy the .uf2 file onto it. The board restarts by itself.");
+      step(4, "Set up the small computer",
+        "Plug the L1 into it. On a Pi Zero 2 W use the micro-USB port marked USB, not PWR. Make sure the L1's power switch is on.",
+        "Then type these in a terminal on that computer, one line at a time:", "",
+        "  sudo apt update && sudo apt install -y git gh python3-venv",
+        "  gh auth login",
+        "  gh repo clone jjkroell/tdoa ~/tdoa",
+        "  cd ~/tdoa",
+        `  firmware/tools/install-forwarder.sh --id ${c.id} --broker ${c.brokerUrl}`, "",
+        "For gh auth login, choose GitHub.com, then HTTPS, then \"Login with a web browser\". It shows a code to enter at github.com/login/device, from any phone or computer.",
+        "When the installer asks for the broker password, paste the password I sent you. Nothing appears while you paste or type: that is normal. Press Enter.",
+        "It sets up the receiver as a service that starts at every boot and finishes with \"broker: connected\". If it says \"login refused\", the password didn't match: tell me and I'll send a new one.");
+    } else {
+      const hw = {
+        v4: ["Plug the L76K GNSS module into the V4's GNSS connector with its cable. No soldering needed."],
+        v3: ["The V3 has no GPS connector, so wire a GPS module that runs on 3.3 V and has a PPS (timing pulse) pin, such as an L76K or ATGM336H board:",
+          "  GPS TX  -> GPIO47", "  GPS RX  -> GPIO48 (optional)", "  GPS VCC -> Ve or 3V3, GND -> GND", "  GPS PPS -> GPIO33",
+          `Details: ${README}#heltec-v3-adding-the-gps`],
+        xiao: ["Wire a GPS module that runs on 3.3 V and has a PPS (timing pulse) pin:",
+          "  GPS PPS -> D0", "  GPS TX  -> D7", "  GPS RX  -> D6 (optional)", "  GPS VCC -> 3V3, GND -> GND",
+          `Details: ${README}#xiao-esp32-s3-adding-the-gps`],
+        g2: ["Plug the GPS module into the Grove socket, and add one wire from its PPS (timing pulse) pin to GPIO16: the socket has no timing line.",
+          `Details: ${README}#station-g2-adding-the-gps`],
+      }[board];
+      L.push("WHAT YOU NEED",
+        `- The ${b.name}, its LoRa antenna, and the GPS antenna if the module has a separate one`,
+        "- A computer with Chrome or Edge, and a USB cable that carries data (some cables only charge)",
+        "- A 2.4 GHz Wi-Fi network where the receiver will live (5 GHz-only networks won't work)",
+        "- A phone, for the setup page", "");
+      step(1, "Accept the GitHub invite",
+        "You'll get an email from GitHub inviting you to the jjkroell/tdoa repository. Accept it: the full instructions are there if you need more detail.");
+      step(2, "Connect the GPS", ...hw);
+      step(3, "Flash the receiver firmware",
+        "Attach the antennas first. Never power it without the LoRa antenna.",
+        `Download the newest tdoa-receiver-...-${b.file} from the Downloads list at ${site}/`,
+        "Plug the board into the computer by USB, open https://espressif.github.io/esptool-js/ in Chrome or Edge and click Connect (pick the board's port). Set Flash Address to 0x0, choose the file, and click Program.",
+        "If it won't connect, hold the BOOT button while plugging it in." + (board === "v3" ? " On Windows the V3 may need the CP210x USB driver from Silicon Labs." : ""));
+      step(4, "Join it to Wi-Fi from your phone",
+        `Power it up. Within a minute an open Wi-Fi network named TDOA-rx-... appears. Join it from your phone and a setup page opens (if it doesn't, browse to http://192.168.4.1). Fill in:`,
+        "  Wi-Fi network and password: your 2.4 GHz network",
+        `  Receiver id: ${c.id}   (replace whatever is in the box)`,
+        `  Broker address: leave it as filled in (${c.brokerUrl})`,
+        "  Broker password: the password I sent you",
+        "Press Save. It restarts and joins your Wi-Fi, and the hotspot goes away. It closes after 10 minutes anyway; to open it again, hold BOOT for 3 seconds while the receiver is running.");
+    }
+    step(5, "Put it where it can see the sky",
+      "Outdoors, or in a plastic box (not metal), with the GPS antenna's ceramic side facing up and a clear view of the sky. It usually finds GPS time within a few minutes.",
+      "Let me know when it's running and I'll check it's arriving at my end.");
+    L.push("Thanks!");
+    return { subject: `Setting up your TDOA receiver (${c.id})`, body: L.join("\n") };
+  }
+
   function credentialsDialog(c, created) {
     const pre = (text) => h("pre", { class: "creds" }, text);
     const copy = (text, label) => h("button", { class: "btn small", type: "button", onclick: async () => {
-      try { await navigator.clipboard.writeText(text); toast(label + " copied"); } catch (_) { toast("Copy failed: select the text instead", true); }
+      try { await navigator.clipboard.writeText(typeof text === "function" ? text() : text); toast(label + " copied"); } catch (_) { toast("Copy failed: select the text instead", true); }
     } }, "Copy " + label.toLowerCase());
     const wifi = `set id ${c.id}\nset mqtt.uri ${c.brokerUrl}\nset mqtt.user ${c.id}\nset mqtt.pass ${c.password}\nset mqtt.prefix ${c.prefix}\nreboot`;
-    const l1 = `set id ${c.id}\nreboot`;
     const fwd = `firmware/tools/install-forwarder.sh --id ${c.id} --broker ${c.brokerUrl}`;
-    openModal(h("div", {}, h("h3", {}, (created ? "Receiver added: " : "New login: ") + c.id),
-      h("p", { class: "warn-text" }, h("b", {}, "The password is shown only now."), " Copy it to the receiver or its owner before closing. If it is lost, make a new one."),
+    const board = h("select", {}, ...Object.entries(BOARDS).map(([k, b]) => h("option", { value: k }, b.name)));
+    const subject = h("input", { type: "text", readonly: true });
+    const body = h("textarea", { class: "email-preview", readonly: true, rows: 14 });
+    const mail = h("a", { class: "btn small", href: "#" }, "Open in mail app");
+    const render = () => {
+      const e = setupEmail(board.value, c);
+      subject.value = e.subject; body.value = e.body;
+      mail.href = `mailto:?subject=${encodeURIComponent(e.subject)}&body=${encodeURIComponent(e.body)}`;
+    };
+    board.onchange = render; render();
+    openModal(h("div", { class: "wide" }, h("h3", {}, (created ? "Receiver added: " : "New login: ") + c.id),
+      h("p", { class: "warn-text" }, h("b", {}, "The password is shown only now."), " Copy it before closing. Send it to the owner separately from the setup email (a text message, say). If it is lost, make a new one."),
       h("dl", { class: "kv" }, h("dt", {}, "Broker"), h("dd", {}, c.brokerUrl), h("dt", {}, "Username"), h("dd", {}, c.id),
         h("dt", {}, "Password"), h("dd", { class: "secret" }, c.password)),
       h("div", { class: "toolbar" }, copy(c.password, "Password")),
-      h("h4", {}, "Heltec V4, V3, XIAO, Station G2 (Wi-Fi)"),
-      h("p", { class: "muted" }, "Easiest, firmware 0.1.3 and later: power it up without Wi-Fi saved (or hold BOOT for 3 seconds), join its open hotspot TDOA-… from a phone, and fill in the page: the Wi-Fi network and password, receiver id ", h("b", {}, c.id), " and this password. The broker address is filled in. The hotspot closes after 10 minutes."),
-      h("p", { class: "muted" }, "Or type these over USB (115200 baud), after set wifi.ssid … and set wifi.pass …:"), pre(wifi), h("div", { class: "toolbar" }, copy(wifi, "Commands")),
-      h("h4", {}, "Wio Tracker L1 (USB to a small computer)"),
-      h("p", { class: "muted" }, "On the computer the L1 is plugged into, from a copy of the repository, run this and paste the password when asked. It sets the board's id, installs the forwarder as a service that starts at boot, and checks the broker accepts the login."), pre(fwd), h("div", { class: "toolbar" }, copy(fwd, "Command")),
-      h("p", { class: "muted" }, "Or by hand: set the board's id over USB, then run forward.py (see the firmware README)."), pre(l1),
+      h("h4", {}, "Setup email for the owner"),
+      h("p", { class: "muted" }, "Step-by-step instructions for someone starting from scratch: flashing, wiring, Wi-Fi or the small computer, and placement. It never includes the password. Invite them to the GitHub repository first; the email tells them to accept the invite."),
+      h("label", {}, "Board", board),
+      h("label", {}, "Subject", subject),
+      body,
+      h("div", { class: "toolbar" }, copy(() => body.value, "Email"), copy(() => subject.value, "Subject"), mail),
+      h("details", { class: "self-setup" }, h("summary", {}, "Setting it up yourself"),
+        h("p", { class: "muted" }, "L1, on the computer it is plugged into, from a clone of the repository:"), pre(fwd), h("div", { class: "toolbar" }, copy(fwd, "Command")),
+        h("p", { class: "muted" }, "Wi-Fi boards: the setup hotspot as in the email, or over USB (115200 baud) after set wifi.ssid … and set wifi.pass …:"), pre(wifi), h("div", { class: "toolbar" }, copy(wifi, "Commands"))),
       h("div", { class: "row" }, h("button", { class: "btn primary", onclick: () => { closeModal(); route(); } }, "Done, I have copied it"))), true);
   }
 
