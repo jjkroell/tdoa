@@ -395,7 +395,7 @@
             not run on a board yet.</p>
           <ol>
             <li>Solder the GPS module: PPS to D0, TX to D7, 3V3 and GND.</li>
-            <li>Flash it, then set Wi-Fi and the broker from a phone with its setup hotspot (firmware 0.1.3), or
+            <li>Flash it, then set Wi-Fi and the broker from a phone with its setup hotspot (firmware 0.1.3 and later), or
               over USB (115200 baud): <code>set wifi.ssid …</code>, <code>set mqtt.uri …</code>, then <code>reboot</code>. <code>status</code> shows lock, pulses and
               <code>hw: XIAO ESP32-S3 + Wio-SX1262</code>.</li>
             <li>Once it shows <code>locked</code> with <code>pulses</code> climbing, add it to the side-by-side bench

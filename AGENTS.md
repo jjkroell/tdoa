@@ -51,7 +51,8 @@ several GPS-timed receivers.
   16 MHz), never from software time in an interrupt.
 - The Station G2 must keep the SX1262's boosted receive gain **off**; the V4 has it on.
 - Be honest about status: say "builds, not run on a board" until someone has run it on real
-  hardware. Only the L1 has been proven so far (0.1.1; its 0.1.3 is the same code).
+  hardware. The L1 is proven (0.1.1; 0.1.3 and 0.1.4 are the same L1 code); the V4 has run on a board
+  (23 Dec 2026: setup hotspot, broker, GPS lock, packets stamped) but its timing is not yet compared with an L1.
 - One version for every board: `firmware/src/version.h`. Bump it there, for all boards at once.
 
 ## Working together
@@ -86,8 +87,9 @@ item. Order is rough priority.
    the receiver starts its own Wi-Fi hotspot with a small form for Wi-Fi and broker details.
    Secrets stay write-only (never shown back). The L1 has no Wi-Fi and keeps using `forward.py`
    on a small computer such as a Pi Zero 2 W, set up with one command
-   (`firmware/tools/install-forwarder.sh`). *Status: L1 installer built; setup hotspot built for the Wi-Fi boards (firmware 0.1.3: open, 10 minutes,
-   BOOT held 3 s to reopen; `firmware/src/portal.h`), builds, not run on a board.*
+   (`firmware/tools/install-forwarder.sh`). *Status: L1 installer built; setup hotspot built for the Wi-Fi boards (open, 10 minutes, BOOT held 3 s to
+   reopen; `firmware/src/portal.h`). It ran on the first V4 on 23 Dec 2026 after the network scan moved to
+   before the hotspot starts (0.1.4; the likely cause of the phone's requests not arriving, not proven).*
 5. **Bench test with two receivers side by side.** *Status: first run done 21 Dec 2026 (two L1s
    13 m apart, 4.7 h, 1,964 shared packets; summary on `console/site/notes.html#bench-two-l1`).*
    They agree to −0.2 µs on average, about 2 µs (robust) per packet, never more than 11 µs; no
@@ -97,7 +99,8 @@ item. Order is rough priority.
    ~4.5 µs one way, end ~4.5 µs the other), independently in each receiver. Stamping the midpoint
    of the two should cancel that, but only trims the overall spread (SD 3.5 → 3.3 µs). Still open: an
    overnight run for temperature (the outdoor unit hints at ~0.5 µs drift over 10 °C).
-6. **Run the untested builds on real boards:** Heltec V4, XIAO ESP32-S3, Station G2, Heltec V3.
+6. **Run the untested builds on real boards:** XIAO ESP32-S3, Station G2, Heltec V3. The V4 ran on 23 Dec 2026;
+   next for it is a side-by-side timing comparison with an L1.
 7. **More reference nodes.** Ten real references are marked; each needs at least two receivers
    that hear it before it calibrates anything.
 
