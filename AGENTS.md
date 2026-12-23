@@ -74,7 +74,8 @@ item. Order is rough priority.
    21 Dec 2026 (`wss://mqtt6.ve7kod.ca/mqtt`); both L1 receivers use it. Ridgeline's broker
    (publisher accounts, Ridgeline v0.30.0) stays as a fallback.*
 2. **Admin approval for new receivers.** With item 1 a receiver the console doesn't know cannot
-   connect at all, so adding it in the console *is* the approval. Still to do: a "pending" state for
+   connect at all, so adding it in the console *is* the approval. New receivers also start switched
+   off (stored, not used for locations) until an admin turns them on. Still to do: a "pending" state for
    receivers people add themselves (item 3), kept out of solves until an admin approves them.
 3. **Self-service receiver logins, in the console.** A signed-in owner adds their receiver and gets
    its login (shown once), as admins can now; it waits as pending until an admin approves it. Needs
