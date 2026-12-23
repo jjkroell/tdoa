@@ -274,3 +274,7 @@ pre.creds { background: var(--bg2, rgba(127,127,127,.12)); padding: 8px 10px; bo
 .kv dd.secret { word-break: break-all; user-select: all; }
 .warn-text { color: var(--amber, #c98a00); }
 .btn.danger { border-color: var(--red); color: var(--red); }
+.modal-card label.choice { display: grid; gap: 2px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; cursor: pointer; }
+.modal-card label.choice > span:first-child { color: var(--text); font-size: 14px; }
+.modal-card label.choice:has(input:checked) { border-color: var(--violet); }
+.modal-card label span input { display: inline-block; width: auto; margin: 0 6px 0 0; vertical-align: middle; }

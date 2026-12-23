@@ -194,15 +194,18 @@ type Receiver struct {
 	Login   bool  `json:"login"`
 	LoginAt int64 `json:"loginAt"`
 	AuthAt  int64 `json:"authAt"`
+	// Removed by an admin with its data kept: hidden from the receiver list
+	// and the map, no login, but its past arrivals still count.
+	Removed bool `json:"removed"`
 }
 
-const rxCols = `id,name,sim,enabled,lat,lon,alt,pos_fixed,offset_ns,first_seen,last_seen,last_status,status,hw,fw,locked,sats,clock_ppm,source,cal_at,cal_src,cal_n,cal_mad,mqtt_hash IS NOT NULL,mqtt_set,mqtt_at`
+const rxCols = `id,name,sim,enabled,lat,lon,alt,pos_fixed,offset_ns,first_seen,last_seen,last_status,status,hw,fw,locked,sats,clock_ppm,source,cal_at,cal_src,cal_n,cal_mad,mqtt_hash IS NOT NULL,mqtt_set,mqtt_at,removed`
 
 func scanRx(sc interface{ Scan(...any) error }) (Receiver, error) {
 	var r Receiver
 	err := sc.Scan(&r.ID, &r.Name, &r.Sim, &r.Enabled, &r.Lat, &r.Lon, &r.Alt, &r.PosFixed, &r.OffsetNs,
 		&r.FirstSeen, &r.LastSeen, &r.LastStatus, &r.Status, &r.HW, &r.FW, &r.Locked, &r.Sats, &r.ClockPPM, &r.Source,
-		&r.CalAt, &r.CalSrc, &r.CalN, &r.CalMAD, &r.Login, &r.LoginAt, &r.AuthAt)
+		&r.CalAt, &r.CalSrc, &r.CalN, &r.CalMAD, &r.Login, &r.LoginAt, &r.AuthAt, &r.Removed)
 	return r, err
 }
 
@@ -218,6 +221,7 @@ func (s *Store) migrateReceivers() {
 		`ALTER TABLE receivers ADD COLUMN mqtt_hash BLOB`,
 		`ALTER TABLE receivers ADD COLUMN mqtt_set INTEGER NOT NULL DEFAULT 0`,
 		`ALTER TABLE receivers ADD COLUMN mqtt_at INTEGER NOT NULL DEFAULT 0`,
+		`ALTER TABLE receivers ADD COLUMN removed INTEGER NOT NULL DEFAULT 0`,
 	} {
 		s.DB.Exec(q)
 	}
@@ -263,6 +267,101 @@ func (s *Store) CreateReceiver(id, name string) error {
 	}
 	_, err := s.DB.Exec(`INSERT INTO receivers(id,name,sim,first_seen,last_seen,source) VALUES(?,?,0,?,0,'')`, id, name, now())
 	return err
+}
+
+// RestoreReceiver brings back a live receiver that was removed with its data
+// kept. It reports false when there is no such removed receiver.
+func (s *Store) RestoreReceiver(id, name string) (bool, error) {
+	if name == "" {
+		name = id
+	}
+	res, err := s.DB.Exec(`UPDATE receivers SET removed=0, name=? WHERE id=? AND sim=0 AND removed=1`, name, id)
+	if err != nil {
+		return false, err
+	}
+	n, _ := res.RowsAffected()
+	return n > 0, nil
+}
+
+// Removal says what RemoveReceiver took away.
+type Removal struct {
+	Arrivals int64 `json:"arrivals"` // timed packets deleted
+	Events   int64 `json:"events"`   // transmissions left with no arrivals, deleted
+	Updated  int64 `json:"updated"`  // transmissions that lost this receiver's arrival
+}
+
+// RemoveReceiver takes a live receiver out of the console; its broker login
+// goes at once. With purge false the row stays, marked removed, so what it
+// timed keeps counting with its position and offset. With purge true the
+// receiver, its history and every arrival it recorded are deleted; the
+// transmissions it was part of lose its time (and their fixes), those it alone
+// heard go, and the nodes involved are recounted. sql.ErrNoRows when there is
+// no such live receiver.
+func (s *Store) RemoveReceiver(id string, purge bool) (Removal, error) {
+	var out Removal
+	tx, err := s.DB.Begin()
+	if err != nil {
+		return out, err
+	}
+	defer tx.Rollback()
+	var one int
+	if err := tx.QueryRow(`SELECT 1 FROM receivers WHERE id=? AND sim=0`, id).Scan(&one); err != nil {
+		return out, err
+	}
+	if !purge {
+		if _, err := tx.Exec(`UPDATE receivers SET removed=1, mqtt_hash=NULL, mqtt_set=0 WHERE id=?`, id); err != nil {
+			return out, err
+		}
+		return out, tx.Commit()
+	}
+	var nodes []string
+	rows, err := tx.Query(`SELECT DISTINCT e.node FROM events e JOIN arrivals a ON a.event_id=e.id
+	  WHERE a.receiver=? AND e.node IS NOT NULL AND e.sim=0`, id)
+	if err != nil {
+		return out, err
+	}
+	for rows.Next() {
+		var n string
+		if rows.Scan(&n) == nil {
+			nodes = append(nodes, n)
+		}
+	}
+	rows.Close()
+	res, err := tx.Exec(`UPDATE events SET
+	    n_rx=(SELECT COUNT(*) FROM arrivals a WHERE a.event_id=events.id AND a.receiver<>?),
+	    t_ns=COALESCE((SELECT MIN(a.t_ns) FROM arrivals a WHERE a.event_id=events.id AND a.receiver<>?), t_ns),
+	    fix_lat=NULL, fix_lon=NULL, fix_rms_ns=NULL
+	  WHERE sim=0 AND id IN (SELECT event_id FROM arrivals WHERE receiver=?)`, id, id, id)
+	if err != nil {
+		return out, err
+	}
+	out.Updated, _ = res.RowsAffected()
+	if res, err = tx.Exec(`DELETE FROM arrivals WHERE receiver=?`, id); err != nil {
+		return out, err
+	}
+	out.Arrivals, _ = res.RowsAffected()
+	if res, err = tx.Exec(`DELETE FROM events WHERE n_rx=0 AND sim=0`); err != nil { // raws go with them
+		return out, err
+	}
+	out.Events, _ = res.RowsAffected()
+	out.Updated -= out.Events
+	for _, n := range nodes {
+		if _, err := tx.Exec(`UPDATE nodes SET events=(SELECT COUNT(*) FROM events WHERE node=nodes.key),
+		    multi=(SELECT COUNT(*) FROM events WHERE node=nodes.key AND n_rx>=2), est_at=0 WHERE key=?`, n); err != nil {
+			return out, err
+		}
+		// Nothing left to estimate from: drop the old estimate rather than keep it.
+		if _, err := tx.Exec(`UPDATE nodes SET est_lat=NULL,est_lon=NULL,est_radius_m=NULL,est_mass=NULL,est_events=0,est_rx=0
+		    WHERE key=? AND multi=0`, n); err != nil {
+			return out, err
+		}
+	}
+	for _, q := range []string{`DELETE FROM rx_hist WHERE receiver=?`, `DELETE FROM receivers WHERE id=?`} {
+		if _, err := tx.Exec(q, id); err != nil {
+			return out, err
+		}
+	}
+	return out, tx.Commit()
 }
 
 // SetReceiverLogin stores the hash of a newly issued broker password (nil

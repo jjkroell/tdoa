@@ -86,7 +86,7 @@ func (s *Server) handleReceivers(w http.ResponseWriter, r *http.Request) {
 	sim := wantSim(r)
 	out := []rxOut{}
 	for _, x := range rxs {
-		if x.Sim != sim {
+		if x.Sim != sim || x.Removed {
 			continue
 		}
 		a := act[x.ID]
@@ -214,11 +214,16 @@ func (s *Server) handleReceiverCreate(w http.ResponseWriter, r *http.Request) {
 		jsonErr(w, http.StatusBadRequest, "name too long")
 		return
 	}
-	if _, err := s.st.Receiver(b.ID); err == nil {
+	if old, err := s.st.Receiver(b.ID); err == nil && !old.Removed {
 		jsonErr(w, http.StatusConflict, "that receiver already exists; issue it a new login instead")
 		return
-	}
-	if err := s.st.CreateReceiver(b.ID, b.Name); err != nil {
+	} else if err == nil {
+		// Removed earlier with its data kept: bring it back.
+		if _, err := s.st.RestoreReceiver(b.ID, b.Name); err != nil {
+			serverErr(w, err)
+			return
+		}
+	} else if err := s.st.CreateReceiver(b.ID, b.Name); err != nil {
 		serverErr(w, err)
 		return
 	}
@@ -266,6 +271,29 @@ func (s *Server) handleReceiverRevoke(w http.ResponseWriter, r *http.Request) {
 	}
 	s.audit(r, "receiver.login", id+" revoked")
 	writeJSON(w, map[string]bool{"ok": true})
+}
+
+// handleReceiverRemove takes a live receiver out. ?data=delete also deletes
+// everything it recorded; otherwise its past arrivals keep counting.
+func (s *Server) handleReceiverRemove(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	purge := r.URL.Query().Get("data") == "delete"
+	res, err := s.st.RemoveReceiver(id, purge)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			jsonErr(w, http.StatusNotFound, "no such live receiver")
+			return
+		}
+		serverErr(w, err)
+		return
+	}
+	if purge {
+		s.audit(r, "receiver.remove", fmt.Sprintf("%s with its data (%d arrivals, %d transmissions deleted)", id, res.Arrivals, res.Events))
+	} else {
+		s.audit(r, "receiver.remove", id+" (data kept)")
+	}
+	s.eng.InvalidateAll()
+	writeJSON(w, map[string]any{"ok": true, "purged": purge, "removal": res})
 }
 
 func randBytes(n int) []byte {

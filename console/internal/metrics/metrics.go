@@ -134,6 +134,9 @@ func (m *Source) write(w *bufio.Writer) {
 	m.In.Stats.Unlock()
 
 	for _, rx := range rxs {
+		if rx.Removed {
+			continue
+		}
 		l := label("receiver", rx.ID) + "," + label("sim", strconv.FormatBool(rx.Sim))
 		o.put("tdoa_receiver_enabled", "gauge", "1 when the receiver is enabled.", l, b2f(rx.Enabled))
 		o.put("tdoa_receiver_gps_locked", "gauge", "1 when the receiver's clock is locked to GPS (last status).", l, b2f(rx.Locked))
