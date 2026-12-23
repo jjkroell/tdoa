@@ -261,11 +261,14 @@ func (s *Store) Receiver(id string) (Receiver, error) {
 }
 
 // CreateReceiver adds a live receiver an admin set up ahead of it being heard.
+// It starts switched off: its data is stored and its health shown, but it is
+// not used for locations until an admin turns it on (Edit…), so a receiver
+// with bad timing or a wrong position cannot pull everyone's estimates off.
 func (s *Store) CreateReceiver(id, name string) error {
 	if name == "" {
 		name = id
 	}
-	_, err := s.DB.Exec(`INSERT INTO receivers(id,name,sim,first_seen,last_seen,source) VALUES(?,?,0,?,0,'')`, id, name, now())
+	_, err := s.DB.Exec(`INSERT INTO receivers(id,name,sim,enabled,first_seen,last_seen,source) VALUES(?,?,0,0,?,0,'')`, id, name, now())
 	return err
 }
 
@@ -395,11 +398,13 @@ func (s *Store) TouchReceiverAuth(id string) {
 	s.DB.Exec(`UPDATE receivers SET mqtt_at=? WHERE id=?`, now(), id)
 }
 
-// TouchReceiver records that a receiver was heard from.
+// TouchReceiver records that a receiver was heard from. A live receiver first
+// heard here (not added in the console) starts switched off, as in
+// CreateReceiver; simulated ones start on.
 func (s *Store) TouchReceiver(id, source string, sim bool) error {
 	t := now()
-	_, err := s.DB.Exec(`INSERT INTO receivers(id,name,sim,first_seen,last_seen,source) VALUES(?,?,?,?,?,?)
-	  ON CONFLICT(id) DO UPDATE SET last_seen=excluded.last_seen, source=excluded.source`, id, id, sim, t, t, source)
+	_, err := s.DB.Exec(`INSERT INTO receivers(id,name,sim,enabled,first_seen,last_seen,source) VALUES(?,?,?,?,?,?,?)
+	  ON CONFLICT(id) DO UPDATE SET last_seen=excluded.last_seen, source=excluded.source`, id, id, sim, sim, t, t, source)
 	return err
 }
 

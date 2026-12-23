@@ -839,7 +839,8 @@
     const state_ = age > 180 ? ["offline", "red"] : !r.locked ? ["no GPS lock", "red"] : ["locked", "green"];
     const card = h("div", { class: inDrawer ? "" : "card" });
     if (!inDrawer) card.append(h("h4", {}, r.name || r.id, h("span", { class: "pill " + state_[1] }, state_[0]), r.offsetNs ? h("span", { class: "pill amber", title: "calibration offset" }, fmt.us(r.offsetNs)) : null,
-      !r.calAt ? h("span", { class: "pill", title: "No calibration yet: nodes it hears get wider uncertainty" }, "uncalibrated") : null),
+      !r.calAt ? h("span", { class: "pill", title: "No calibration yet: nodes it hears get wider uncertainty" }, "uncalibrated") : null,
+      !r.enabled ? h("span", { class: "pill amber", title: "Its data is stored but not used for locations. An admin turns it on in Edit… once its lock and clock look healthy." }, "not counted") : null),
       h("div", { class: "sub" }, `${r.id} · ${r.hw || "?"} · fw ${r.fw || "?"}`));
     else card.append(h("div", {}, h("span", { class: "pill " + state_[1] }, state_[0]), " ", h("span", { class: "muted" }, `${r.hw || ""} · fw ${r.fw || "?"}`)));
     const ppm = r.clockPpm;
@@ -1199,7 +1200,8 @@
       catch (err) { toast(err.message, true); }
     } }, h("h3", {}, "Receiver " + r.id),
       h("label", {}, "Name", name),
-      h("label", {}, h("span", {}, en, " Use this receiver's timing")),
+      h("label", {}, h("span", {}, en, " Count this receiver's timing toward locations")),
+      r.sim ? null : h("p", { class: "muted" }, "New receivers start off. Turn this on once it shows a steady GPS lock, a sensible crystal figure and shared packets. Its earlier data then counts too."),
       h("label", {}, h("span", {}, pin, " Pin the position (ignore its GPS)")),
       h("label", {}, "Latitude", lat), h("label", {}, "Longitude", lon),
       h("label", {}, "Offset (ns, subtracted from its times)", off),
@@ -1244,6 +1246,7 @@
       } catch (err) { toast(err.message, true); }
     } }, h("h3", {}, "Add a receiver"),
       h("p", { class: "muted" }, "Use the board's own id if you know it (type show over USB), so nothing on the board needs changing. Otherwise the setup steps include setting the board's id."),
+      h("p", { class: "muted" }, "It starts switched off: its data is stored and its health shown, but it isn't used for locations until you turn it on in Edit…."),
       h("label", {}, "Receiver id", id), h("label", {}, "Name", name),
       h("div", { class: "row" }, h("button", { class: "btn", type: "button", onclick: closeModal }, "Cancel"), h("button", { class: "btn primary", type: "submit" }, "Add and make a login")));
     openModal(form);

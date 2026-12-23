@@ -98,6 +98,10 @@ networking, every listener on 127.0.0.1):
 * Console: Receivers → **Add receiver…** / **Broker login…** / **Edit… → Remove…** (admins). Shell:
   `./tdoad receiver list | add ID [NAME] | login ID | revoke ID | remove ID [--delete-data]`
   (passwords to a 0600 file).
+* New live receivers (added in the console or first heard) start **switched off**: their data is
+  stored and their health shown, but they are not used for locations until an admin ticks
+  "Count this receiver's timing" in Edit…. Turning one on also counts its earlier data.
+  Simulated receivers start on.
 * Removing a receiver revokes its login and hides it. By default its row stays (marked `removed`)
   so its past arrivals keep counting with its position and offset; adding the same id again brings
   it back. With its data deleted, its arrivals and history go, transmissions only it heard are
