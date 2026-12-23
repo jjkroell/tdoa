@@ -76,9 +76,25 @@ Status also shows `gpsbytes`, `nmea`, `nmeabad` and `lastper` (ticks in the last
 (times the crystal had to be restarted, normally only after USB was unplugged).
 
 ## Site computer (L1, or a V4 without Wi-Fi)
+On the computer the receiver is plugged into (a Raspberry Pi is enough), from a copy of this repository:
+
+    firmware/tools/install-forwarder.sh --id rx1 --broker wss://host:443/mqtt
+
+It asks for the password (never put on the command line), finds the L1 on USB, sets the board's id to
+match the login, installs pyserial and paho-mqtt in `~/tdoa-forwarder/venv`, stores the password in
+`~/tdoa-forwarder/rx1.pass` (mode 600), and runs `forward.py` as the systemd user service
+`tdoa-forward-rx1` that starts at boot. It finishes by checking that the broker accepted the login.
+Run it again to change the password or broker. It refuses if something else already has the board
+open. Its log is `~/tdoa-forwarder/forward.log`. Other boards or ports: `--port`; testing:
+`--no-service`; `--help` for the rest. If `loginctl enable-linger` needs root, it prints the command.
+
+By hand instead:
+
     pip install pyserial paho-mqtt
-    TDOA_MQTT_PASS=... tools/forward.py --port /dev/ttyACM0 --broker mqtts://host:8883 --user rx1 --log rx1.jsonl
-Same topics as the V4. `--log` keeps a local copy of everything so nothing is lost while the network is down.
+    tools/forward.py --port /dev/ttyACM0 --broker wss://host:443/mqtt --user rx1 --pass-file rx1.pass --log rx1.jsonl
+
+Same topics as the V4. `--log` keeps a local copy of everything so nothing is lost while the network is
+down. It reports `broker: connected`, `broker: login refused` or `broker: cannot reach` on stderr.
 
 ## Set up over USB (115200 baud)
     set id rx1

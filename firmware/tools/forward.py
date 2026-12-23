@@ -49,6 +49,15 @@ def make_client(url, user, password, client_id):
         c.tls_set()                                            # system root certificates
     if user:
         c.username_pw_set(user, password)
+    def on_connect(client, userdata, flags, rc, *props):       # paho 1.x: rc is an int; 2.x: a ReasonCode
+        code = getattr(rc, "value", rc)
+        if code == 0:
+            print(f"broker: connected to {u.hostname} as {user}", file=sys.stderr)
+        else:
+            print(f"broker: login refused ({rc}): check the username and password", file=sys.stderr)
+    def on_connect_fail(client, userdata):
+        print(f"broker: cannot reach {u.hostname}:{port}; retrying", file=sys.stderr)
+    c.on_connect, c.on_connect_fail = on_connect, on_connect_fail
     c.max_queued_messages_set(MAX_QUEUE)
     c.reconnect_delay_set(1, 60)
     port = u.port or {"mqtt": 1883, "mqtts": 8883, "ws": 80, "wss": 443}[u.scheme]
