@@ -10,12 +10,14 @@ Five boards are supported: the four below, and the Heltec V3 with a GPS module w
 | GPS pulse | GPIO41 via the GNSS connector, no mod | **one wire: TP14 -> J6 P0.29** (see below) | **GPS module wired by hand**: PPS -> D0 (see below) | GPS on the Grove socket **plus one PPS wire** -> GPIO16 (see below) |
 | timer | 80 MHz (12.5 ns a tick) | 16 MHz (62.5 ns a tick) | 80 MHz (12.5 ns a tick) | 80 MHz (12.5 ns a tick) |
 | output | USB, and Wi-Fi/MQTT | USB only: run `tools/forward.py` on a Pi at the site | USB, and Wi-Fi/MQTT | USB, and Wi-Fi/MQTT |
-| flash file | `tdoa-receiver-0.1.3-v4-full.bin` | `tdoa-receiver-0.1.3-l1.uf2` | `tdoa-receiver-0.1.3-xiao-s3-full.bin` | `tdoa-receiver-0.1.3-station-g2-full.bin` |
+| flash file | `tdoa-receiver-0.1.4-v4-full.bin` | `tdoa-receiver-0.1.4-l1.uf2` | `tdoa-receiver-0.1.4-xiao-s3-full.bin` | `tdoa-receiver-0.1.4-station-g2-full.bin` |
 
-**All boards share one version number (`src/version.h`), now 0.1.3.**
+**All boards share one version number (`src/version.h`), now 0.1.4.**
 
-**Status: the L1 version (0.1.1; 0.1.3 is the same L1 code) has run on a real board (an L1 Lite, 20 Dec 2026): GPS lock, timing pulse
-accepted every second, every packet stamped at both header and end. The V4, XIAO, Station G2 and V3 versions have not run on a board yet; all build.**
+**Status: the L1 version (0.1.1; 0.1.3 and 0.1.4 are the same L1 code) has run on a real board (an L1 Lite, 20 Dec 2026): GPS lock, timing pulse
+accepted every second, every packet stamped at both header and end; three L1s now run. The V4 ran on a real board on 23 Dec 2026
+(0.1.3 + the 0.1.4 hotspot fix): flashing, setup hotspot, broker login, GPS lock and timing pulse on GPIO41, packets stamped. The XIAO,
+Station G2 and V3 versions have not run on a board yet; all build.**
 
 ## Build and flash
     ~/.platformio/penv/bin/pio run -e heltec_v4 -t upload --upload-port /dev/ttyACM0
@@ -23,16 +25,16 @@ accepted every second, every packet stamped at both header and end. The V4, XIAO
     ~/.platformio/penv/bin/pio run -e xiao_s3  -t upload --upload-port /dev/ttyACM0
     ~/.platformio/penv/bin/pio run -e station_g2 -t upload --upload-port /dev/ttyACM0
     ~/.platformio/penv/bin/pio run -e heltec_v3 -t upload --upload-port /dev/ttyUSB0
-XIAO: or write `tdoa-receiver-0.1.3-xiao-s3-full.bin` at address 0x0 the same way. If it will not take a flash,
+XIAO: or write `tdoa-receiver-0.1.4-xiao-s3-full.bin` at address 0x0 the same way. If it will not take a flash,
 hold BOOT while plugging in USB.
-G2: or write `tdoa-receiver-0.1.3-station-g2-full.bin` at address 0x0 the same way (hold the program button while
+G2: or write `tdoa-receiver-0.1.4-station-g2-full.bin` at address 0x0 the same way (hold the program button while
 plugging in if it will not connect).
-V3: or write `tdoa-receiver-0.1.3-v3-full.bin` at address 0x0 the same way. Its USB goes through a
+V3: or write `tdoa-receiver-0.1.4-v3-full.bin` at address 0x0 the same way. Its USB goes through a
 USB-serial chip (CP2102), so it appears as `/dev/ttyUSB0` (Windows: a COM port; may need the CP210x driver).
-V4: or write `tdoa-receiver-0.1.3-v4-full.bin` at address 0x0 with any ESP32-S3 flasher (this erases saved settings).
+V4: or write `tdoa-receiver-0.1.4-v4-full.bin` at address 0x0 with any ESP32-S3 flasher (this erases saved settings).
 After a web flash (esptool-js), press RST once: the ESP32-S3 boards do not always restart by themselves after
 "Hard resetting via RTS pin". The firmware uses no screen or LED on the V4, so the setup hotspot is the sign it runs.
-L1: or double-tap reset so a USB drive appears and copy `tdoa-receiver-0.1.3-l1.uf2` onto it. This replaces
+L1: or double-tap reset so a USB drive appears and copy `tdoa-receiver-0.1.4-l1.uf2` onto it. This replaces
 MeshCore; copy a MeshCore .uf2 back the same way to undo.
 Attach the LoRa antenna before powering up.
 
@@ -121,7 +123,7 @@ By hand instead:
 Same topics as the V4. `--log` keeps a local copy of everything so nothing is lost while the network is
 down. It reports `broker: connected`, `broker: login refused` or `broker: cannot reach` on stderr.
 
-## Set up from a phone: the setup hotspot (Wi-Fi boards, firmware 0.1.3)
+## Set up from a phone: the setup hotspot (Wi-Fi boards, firmware 0.1.3 and later)
 A board with no Wi-Fi saved opens an **open** Wi-Fi hotspot named `TDOA-<id>` for 10 minutes. Join it from a
 phone: some phones open the setup page by themselves; otherwise browse to `http://192.168.4.1`. No hotspot after
 flashing: press RST once. It lists the networks it can hear

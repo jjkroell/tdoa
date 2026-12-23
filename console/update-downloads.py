@@ -5,14 +5,17 @@ import hashlib, html, re
 from pathlib import Path
 
 SITE = Path(__file__).resolve().parent / "site"
-DESCRIBE = {
-    "tdoa-receiver-0.1.3-v4-full.bin": "Heltec V4 firmware, complete image: write at address 0x0",
-    "tdoa-receiver-0.1.3-v3-full.bin": "Heltec V3 firmware (add a GPS module, PPS wired by hand), complete image: write at address 0x0",
-    "tdoa-receiver-0.1.3-xiao-s3-full.bin": "XIAO ESP32-S3 + Wio-SX1262 firmware (add a GPS module), complete image: write at address 0x0",
-    "tdoa-receiver-0.1.3-station-g2-full.bin": "Station G2 firmware (add a GPS module and one PPS wire), complete image: write at address 0x0",
-    "tdoa-receiver-0.1.3-l1.uf2": "Wio Tracker L1 firmware (any model): copy onto the board's USB drive",
+DESCRIBE = {   # by file-name ending, so a new version needs no edit here
+    "-v4-full.bin": "Heltec V4 firmware, complete image: write at address 0x0",
+    "-v3-full.bin": "Heltec V3 firmware (add a GPS module, PPS wired by hand), complete image: write at address 0x0",
+    "-xiao-s3-full.bin": "XIAO ESP32-S3 + Wio-SX1262 firmware (add a GPS module), complete image: write at address 0x0",
+    "-station-g2-full.bin": "Station G2 firmware (add a GPS module and one PPS wire), complete image: write at address 0x0",
+    "-l1.uf2": "Wio Tracker L1 firmware (any model): copy onto the board's USB drive",
 }
-ORDER = list(DESCRIBE)
+def describe(name):
+    return next((v for k, v in DESCRIBE.items() if name.endswith(k)), "")
+def rank(name):
+    return next((i for i, k in enumerate(DESCRIBE) if name.endswith(k)), 99)
 
 
 def size(n):
@@ -20,17 +23,17 @@ def size(n):
 
 
 files = sorted((p for p in (SITE / "files").iterdir() if p.is_file()),
-               key=lambda p: (ORDER.index(p.name) if p.name in ORDER else 99, p.name))
+               key=lambda p: (rank(p.name), p.name))
 rows = []
 blocks = []
 for p in files:
     data = p.read_bytes()
     name = html.escape(p.name)
     rows.append(f'      <tr><td><a href="files/{name}" download>{name}</a><div class="hash">SHA-256 '
-                f'{hashlib.sha256(data).hexdigest()}</div></td><td>{html.escape(DESCRIBE.get(p.name, ""))}</td>'
+                f'{hashlib.sha256(data).hexdigest()}</div></td><td>{html.escape(describe(p.name))}</td>'
                 f'<td class="n">{size(len(data))}</td></tr>')
     blocks.append(f'    <div class="dl"><a href="files/{name}" download>{name}</a> <span class="dl-size">{size(len(data))}</span>\n'
-                  f'      <div class="muted small">{html.escape(DESCRIBE.get(p.name, ""))}</div>\n'
+                  f'      <div class="muted small">{html.escape(describe(p.name))}</div>\n'
                   f'      <div class="hash">SHA-256 {hashlib.sha256(data).hexdigest()}</div></div>')
 page = (SITE / "index.html").read_text()
 # Each board's section has a slot <!-- dl:<board> --> ... <!-- /dl:<board> --> for its files.

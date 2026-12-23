@@ -241,6 +241,7 @@ static void radioLoop(void *) {
 // ---------- GPS and time ----------
 struct TimeState { bool locked, fix; int sats; float hdop; double lat, lon, alt; uint32_t posCount, utc, bad, mismatch, pulses; };
 static TimeState ts;
+static volatile uint32_t lastPer;   // timer ticks between the last two pulses: the console's crystal figure
 
 static void gpsCommand(const char *body) {
   uint8_t x = 0; for (const char *p = body; *p; p++) x ^= *p;
@@ -253,6 +254,7 @@ static void timingLoop(void *) {
   for (;;) {
     uint32_t cap;
     while (xQueueReceive(pulseQ, &cap, 0) == pdTRUE) {
+      static uint32_t prevCap; if (prevCap) lastPer = cap - prevCap; prevCap = cap;
       tb.addPulse(cap); pulses++;
       if (STATUS_LED >= 0 && tb.locked(nowCap())) { digitalWrite(STATUS_LED, HIGH); ledAt = millis(); }   // one blink a second = time is good
     }
@@ -330,11 +332,12 @@ static String statusJson() {
   char b[900]; snprintf(b, sizeof b,
     "{\"t\":\"status\",\"id\":\"%s\",\"fw\":\"" FW_VERSION "\",\"hw\":\"%s\",\"radio\":\"%s,%s,%s,%s\",\"up\":%lu,\"utc\":%u,\"locked\":%s,\"fix\":%s,"
     "\"sats\":%d,\"hdop\":%.1f,\"lat\":%.7f,\"lon\":%.7f,\"alt\":%.1f,\"npos\":%u,\"pulses\":%u,\"badpps\":%u,\"badsec\":%u,"
-    "\"rx\":%u,\"crc\":%u,\"noedge\":%u,\"nohdr\":%u,\"untimed\":%u,\"dropped\":%u,\"restarts\":%u,\"sent\":%u,\"tc\":%.1f,\"wifi\":%d,\"mqtt\":%s,\"heap\":%u}",
+    "\"rx\":%u,\"crc\":%u,\"noedge\":%u,\"nohdr\":%u,\"untimed\":%u,\"dropped\":%u,\"restarts\":%u,\"sent\":%u,\"tc\":%.1f,\"wifi\":%d,\"mqtt\":%s,\"heap\":%u,\"hz\":%lu,\"lastper\":%lu}",
     jsonText(cfg("id")).c_str(), femName, cfg("radio.freq").c_str(), cfg("radio.bw").c_str(), cfg("radio.sf").c_str(), cfg("radio.cr").c_str(),
     millis() / 1000, t.utc, t.locked ? "true" : "false", t.fix ? "true" : "false", t.sats, t.hdop, t.lat, t.lon, t.alt, t.posCount, t.pulses, t.bad, t.mismatch,
     nRx, nCrc, nNoEdge, nNoHdr, nUntimed, nDropped, nRadioRestarts, nPublished, temperatureRead(),
-    WiFi.status() == WL_CONNECTED ? WiFi.RSSI() : 0, mqttUp ? "true" : "false", ESP.getFreeHeap());
+    WiFi.status() == WL_CONNECTED ? WiFi.RSSI() : 0, mqttUp ? "true" : "false", ESP.getFreeHeap(),
+    (unsigned long)Timebase::HZ, (unsigned long)lastPer);
   return b;
 }
 
@@ -503,7 +506,7 @@ static void command(String l) {
     prefs.putString(s->nvs, v); Serial.printf("# %s saved; type reboot to apply\n", k.c_str());   // live value stays put: MQTT holds pointers to it
     return;
   }
-  Serial.println("# commands: show | set <name> <value> | status | setup | reboot");
+  Serial.println("# commands: show | set <name> <value> | status | setup | webtest | reboot");
 }
 
 void setup() {
