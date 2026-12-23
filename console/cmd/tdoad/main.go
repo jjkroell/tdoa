@@ -153,7 +153,7 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: tdoad serve [-config FILE] | tdoad user add NAME [admin|viewer] | tdoad user reset NAME | tdoad user list | tdoad reference list | tdoad reference add PUBKEY LAT LON [NAME] [NOTE] | tdoad reference remove PUBKEY | tdoad receiver list | tdoad receiver add ID [NAME] | tdoad receiver login ID | tdoad receiver revoke ID")
+	fmt.Fprintln(os.Stderr, "usage: tdoad serve [-config FILE] | tdoad user add NAME [admin|viewer] | tdoad user reset NAME | tdoad user list | tdoad reference list | tdoad reference add PUBKEY LAT LON [NAME] [NOTE] | tdoad reference remove PUBKEY | tdoad receiver list | tdoad receiver add ID [NAME] | tdoad receiver login ID | tdoad receiver revoke ID | tdoad receiver remove ID [--delete-data]")
 	os.Exit(2)
 }
 
@@ -465,7 +465,11 @@ func receiverCmd(args []string) {
 			if r.Sim {
 				continue
 			}
-			fmt.Printf("%-16s login=%-5v issued=%s lastAuth=%s\n", r.ID, r.Login, ts(r.LoginAt), ts(r.AuthAt))
+			gone := ""
+			if r.Removed {
+				gone = "  (removed, data kept)"
+			}
+			fmt.Printf("%-16s login=%-5v issued=%s lastAuth=%s%s\n", r.ID, r.Login, ts(r.LoginAt), ts(r.AuthAt), gone)
 		}
 	case "add":
 		if id == "" {
@@ -494,6 +498,26 @@ func receiverCmd(args []string) {
 		}
 		st.Audit("(shell)", "", "receiver.login", id+" revoked")
 		fmt.Println("revoked")
+	case "remove":
+		if id == "" {
+			usage()
+		}
+		purge := len(args) > 2 && args[2] == "--delete-data"
+		if len(args) > 2 && !purge {
+			usage()
+		}
+		res, err := st.RemoveReceiver(id, purge)
+		if err != nil {
+			log.Fatalf("no such live receiver %s (%v)", id, err)
+		}
+		if purge {
+			st.Audit("(shell)", "", "receiver.remove", fmt.Sprintf("%s with its data (%d arrivals, %d transmissions deleted)", id, res.Arrivals, res.Events))
+			fmt.Printf("removed %s and its data: %d arrivals and %d transmissions deleted, %d transmissions updated\n", id, res.Arrivals, res.Events, res.Updated)
+		} else {
+			st.Audit("(shell)", "", "receiver.remove", id+" (data kept)")
+			fmt.Printf("removed %s; its data is kept and still counts\n", id)
+		}
+		fmt.Println("restart tdoad (or edit any receiver in the console) so estimates are recomputed")
 	default:
 		usage()
 	}

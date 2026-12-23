@@ -1203,7 +1203,32 @@
       h("label", {}, h("span", {}, pin, " Pin the position (ignore its GPS)")),
       h("label", {}, "Latitude", lat), h("label", {}, "Longitude", lon),
       h("label", {}, "Offset (ns, subtracted from its times)", off),
-      h("div", { class: "row" }, h("button", { class: "btn", type: "button", onclick: closeModal }, "Cancel"), h("button", { class: "btn primary", type: "submit" }, "Save")));
+      h("div", { class: "row" }, r.sim ? null : h("button", { class: "btn danger", type: "button", onclick: () => removeDialog(r) }, "Remove…"),
+        h("button", { class: "btn", type: "button", onclick: closeModal }, "Cancel"), h("button", { class: "btn primary", type: "submit" }, "Save")));
+    openModal(form);
+  }
+
+  function removeDialog(r) {
+    const keep = h("input", { type: "radio", name: "rm-data", checked: true });
+    const purge = h("input", { type: "radio", name: "rm-data" });
+    const go = h("button", { class: "btn danger", type: "submit" }, "Remove");
+    const sync = () => { go.textContent = purge.checked ? "Remove and delete its data" : "Remove"; };
+    keep.addEventListener("change", sync); purge.addEventListener("change", sync);
+    const form = h("form", { onsubmit: async (e) => {
+      e.preventDefault();
+      go.disabled = true;
+      try {
+        const res = await api(`/api/receivers/${encodeURIComponent(r.id)}${purge.checked ? "?data=delete" : ""}`, { method: "DELETE" });
+        closeModal();
+        const m = res.removal || {};
+        toast(res.purged ? `Removed ${r.id} and its data: ${fmt.n(m.arrivals)} timed packets deleted, estimates will be recomputed` : `Removed ${r.id}; its data is kept`);
+        route();
+      } catch (err) { go.disabled = false; toast(err.message, true); }
+    } }, h("h3", {}, "Remove receiver " + r.id),
+      h("p", {}, "It disappears from the list and the map, and its broker login is revoked, so it stops publishing within a minute."),
+      h("label", { class: "choice" }, h("span", {}, keep, " Keep its data"), h("span", { class: "muted" }, "What it timed stays and still counts toward locations. Adding a receiver with the same id later brings it back.")),
+      h("label", { class: "choice" }, h("span", {}, purge, " Delete all its data too"), h("span", { class: "muted" }, "Deletes every packet time and status it recorded. Transmissions only it heard go; the rest lose its time, and the locations are worked out again without it. This cannot be undone.")),
+      h("div", { class: "row" }, h("button", { class: "btn", type: "button", onclick: closeModal }, "Cancel"), go));
     openModal(form);
   }
 

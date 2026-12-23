@@ -95,8 +95,14 @@ networking, every listener on 127.0.0.1):
 * Receiver passwords are long random strings made by tdoad, shown once, stored as SHA-256.
   20 failed logins in 10 minutes for one name and it is refused without checking.
 * Revoking stops publishing within 30 s (ACL cache) and logging in within 15 s (login cache).
-* Console: Receivers → **Add receiver…** / **Broker login…** (admins). Shell:
-  `./tdoad receiver list | add ID [NAME] | login ID | revoke ID` (password to a 0600 file).
+* Console: Receivers → **Add receiver…** / **Broker login…** / **Edit… → Remove…** (admins). Shell:
+  `./tdoad receiver list | add ID [NAME] | login ID | revoke ID | remove ID [--delete-data]`
+  (passwords to a 0600 file).
+* Removing a receiver revokes its login and hides it. By default its row stays (marked `removed`)
+  so its past arrivals keep counting with its position and offset; adding the same id again brings
+  it back. With its data deleted, its arrivals and history go, transmissions only it heard are
+  deleted, the others lose its time and their fixes, and the nodes involved are recounted and
+  re-estimated. Both are audited.
 * Config: `"broker": {"authListen": "127.0.0.1:18151", "publicUrl": "wss://<public host>:443/mqtt"}`;
   `authListen` must be loopback or tdoad refuses to start.
 * The Docker bridge on this machine has no outbound access, so the image builds with `network: host`.

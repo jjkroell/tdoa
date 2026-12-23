@@ -112,6 +112,7 @@ func (s *Server) routes() {
 	m.HandleFunc("POST /api/receivers", s.full(a, s.handleReceiverCreate))
 	m.HandleFunc("POST /api/receivers/{id}/login", s.full(a, s.handleReceiverLogin))
 	m.HandleFunc("DELETE /api/receivers/{id}/login", s.full(a, s.handleReceiverRevoke))
+	m.HandleFunc("DELETE /api/receivers/{id}", s.full(a, s.handleReceiverRemove))
 	m.HandleFunc("GET /api/nodes", s.full(v, s.handleNodes))
 	m.HandleFunc("GET /api/nodes/{key}", s.full(v, s.handleNode))
 	m.HandleFunc("POST /api/nodes/{key}/reference", s.full(a, s.handleReference))
