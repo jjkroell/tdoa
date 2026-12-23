@@ -91,7 +91,7 @@
     <p>Same program as the V4, with the G2's pins and the radio's boosted receive gain off (the G2 has its own
       receive amplifier). Plug a GPS module into the <strong>Grove socket</strong> (its TX to GPIO7), and run one
       extra wire from its <strong>PPS</strong> to <strong>GPIO16</strong>, because the socket carries no timing
-      pulse. Another free pin can be used with <code>set pps.pin</code>. Details in the README and on the
+      pulse. Another free pin can be used with <code>set pps.pin</code>. Details in the README on <a href="https://github.com/jjkroell/tdoa">GitHub</a> (private for now) and on the
       <a href="notes.html#station-g2">questions page</a>.</p>
 
     <h3>L1: the one-wire modification</h3>
@@ -110,14 +110,11 @@
       <tr><td><a href="files/tdoa-receiver-0.1.2-xiao-s3-full.bin" download>tdoa-receiver-0.1.2-xiao-s3-full.bin</a><div class="hash">SHA-256 88f9d9d5bfdda10fbf8d126e99b78517425ef604b3092ec8d08750dd89d2c67d</div></td><td>XIAO ESP32-S3 + Wio-SX1262 firmware (add a GPS module), complete image: write at address 0x0</td><td class="n">1.01 MB</td></tr>
       <tr><td><a href="files/tdoa-receiver-0.1.2-station-g2-full.bin" download>tdoa-receiver-0.1.2-station-g2-full.bin</a><div class="hash">SHA-256 48d8fb7b90b1dec578afebd4d26f40e48bb291d0b084418f7fb1a007ce575e94</div></td><td>Station G2 firmware (add a GPS module and one PPS wire), complete image: write at address 0x0</td><td class="n">1.02 MB</td></tr>
       <tr><td><a href="files/tdoa-receiver-0.1.1-l1.uf2" download>tdoa-receiver-0.1.1-l1.uf2</a><div class="hash">SHA-256 5055b69fbf9759c29ff12181edaff35e3c9a9e33a2cf12ea568912dc5df8c1cf</div></td><td>Wio Tracker L1 firmware (any model): copy onto the board&#x27;s USB drive</td><td class="n">244.0 KB</td></tr>
-      <tr><td><a href="files/forward.py" download>forward.py</a><div class="hash">SHA-256 b5659de0abacf1141a396773d665f2b23cef6539152e33b3411673db5cf2e13b</div></td><td>Site computer: passes a receiver&#x27;s USB output to MQTT, with a local log</td><td class="n">5.2 KB</td></tr>
-      <tr><td><a href="files/collect.py" download>collect.py</a><div class="hash">SHA-256 7190792663af79ae0e339d1d44601e7b86ef148b06a09d6b3048759ec1741bfa</div></td><td>Bench test: records several receivers over USB into one file</td><td class="n">1.4 KB</td></tr>
-      <tr><td><a href="files/compare.py" download>compare.py</a><div class="hash">SHA-256 eb1fcb8fe8def39ba21b5ebddac16d75ae5d315a7ff4f154c08cf8e2d19671a4</div></td><td>Bench test: compares the receivers&#x27; times and looks for causes</td><td class="n">3.0 KB</td></tr>
-      <tr><td><a href="files/tdoa-receiver-0.1.2-source.zip" download>tdoa-receiver-0.1.2-source.zip</a><div class="hash">SHA-256 b61d1122f20d296e29333d24666aef5da9bfeddc59ff7d1abee36c42ac891482</div></td><td>Everything: firmware source for all four boards, tools, tests</td><td class="n">53.7 KB</td></tr>
-      <tr><td><a href="files/README.md" download>README.md</a><div class="hash">SHA-256 5331f676c2b7f21fddc428458badcbddf53efc579385a4fc65568c8f06f4d8f0</div></td><td>The project README (setup, output fields, tests)</td><td class="n">8.0 KB</td></tr>
     </table></div>
-    <p class="small muted">The source zip has both firmware versions, the tools, the PC tests and a README. It builds
-      with PlatformIO: <code>pio run -e heltec_v4</code> or <code>pio run -e wio_l1</code>.</p>
+    <p>Everything else is on GitHub at <a href="https://github.com/jjkroell/tdoa">github.com/jjkroell/tdoa</a>:
+      the firmware source, <code>forward.py</code> (the program that runs on the computer an L1 is plugged into and
+      passes its packets to the broker), the bench test tools, and the setup instructions.
+      <strong>The repository is private for now</strong>, so the link only works for people who have been given access.</p>
   </section>
 
   <section>
@@ -138,10 +135,9 @@
       <li>Double-tap the reset button. A USB drive appears; copy <code>tdoa-receiver-0.1.1-l1.uf2</code> onto it.
         To go back, copy a MeshCore <code>.uf2</code> the same way.</li>
       <li>In a serial terminal type <code>set id rx2</code>, then <code>reboot</code>.</li>
-      <li>At a site, run <code>forward.py</code> on the computer the board is plugged into:
-        <pre><code>pip install pyserial paho-mqtt
-TDOA_MQTT_PASS=… python3 forward.py --port /dev/ttyACM0 \
-    --broker mqtts://host:8883 --user rx2 --log rx2.jsonl</code></pre></li>
+      <li>The L1 has no Wi-Fi, so at a site it is plugged into a small computer (a Raspberry Pi is enough) that runs
+        <code>forward.py</code>. That program and its setup instructions are in the
+        <a href="https://github.com/jjkroell/tdoa">GitHub repository</a>, which is private for now.</li>
     </ol>
     <h3>Both</h3>
     <p>Type <code>status</code> to check health, and <code>show</code> to list the settings (passwords are hidden).
@@ -176,11 +172,12 @@ TDOA_MQTT_PASS=… python3 forward.py --port /dev/ttyACM0 \
       any time difference between them comes from the equipment, not the signal path.</p>
     <ol class="steps">
       <li>Set them by a window, each with its own antennas, and wait until each one shows <code>locked</code>.</li>
-      <li>Record them all for several hours: <code>python3 collect.py bench.jsonl /dev/ttyACM0 /dev/ttyACM1 /dev/ttyACM2</code></li>
+      <li>Record them all for several hours with <code>collect.py</code>.</li>
       <li>Gently warm one receiver for 15 minutes, then let it cool.</li>
-      <li>Run <code>python3 compare.py bench.jsonl</code>. It reports each pair's offset and spread, a histogram, and
+      <li>Run <code>compare.py</code> on the recording. It reports each pair's offset and spread, a histogram, and
         whether the timing follows frequency error, temperature or packet length.</li>
     </ol>
+    <p class="small muted">Both tools are in the <a href="https://github.com/jjkroell/tdoa">GitHub repository</a> (private for now).</p>
     <p><strong>Update, 21 Dec:</strong> the L1's own data already shows the header-to-end gap jumping in 40 µs steps.
       See <a href="notes.html#receiver-timing">Questions and notes</a> for what that means and how this test settles it.</p>
     <p>If the 30 µs second lump shows up here, the radios cause it. If timing follows frequency error at about
