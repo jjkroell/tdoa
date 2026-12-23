@@ -371,12 +371,18 @@ static void openPortal(const char *why) {
   String name = "TDOA-" + cfg("id"); if (name.length() > 32) name = name.substring(0, 32);
   WiFi.mode(cfg("wifi.ssid").isEmpty() ? WIFI_AP : WIFI_AP_STA);
   if (!WiFi.softAP(name.c_str())) { Serial.println("# setup hotspot did not start"); return; }
+  // While the saved network is missing, its reconnect scans would pull the hotspot off its channel
+  // and drop the phone: pause them until the hotspot closes.
+  if (!cfg("wifi.ssid").isEmpty() && WiFi.status() != WL_CONNECTED) { WiFi.setAutoReconnect(false); WiFi.disconnect(); }
   dns.setErrorReplyCode(DNSReplyCode::NoError); dns.start(53, "*", WiFi.softAPIP());   // every name -> this page
-  web.on("/", HTTP_GET, [] { if (!portalHost()) { portalRedirect(); return; }
-                             if (WiFi.scanComplete() != WIFI_SCAN_RUNNING && millis() - scanAt > 15000) { WiFi.scanNetworks(true); scanAt = millis(); }
-                             portalSend(200, "", true, portalCurrent()); });
-  web.on("/save", HTTP_POST, portalSave);
-  web.onNotFound(portalRedirect);                       // phones' captive-portal checks land here and open the page
+  static bool routes;
+  if (!routes) { routes = true;
+    web.on("/", HTTP_GET, [] { if (!portalHost()) { portalRedirect(); return; }
+                               if (WiFi.scanComplete() != WIFI_SCAN_RUNNING && millis() - scanAt > 15000) { WiFi.scanNetworks(true); scanAt = millis(); }
+                               portalSend(200, "", true, portalCurrent()); });
+    web.on("/save", HTTP_POST, portalSave);
+    web.onNotFound(portalRedirect);                       // phones' captive-portal checks land here and open the page
+  }
   web.begin();
   WiFi.scanNetworks(true); scanAt = millis();
   portalOn = true; portalOffered = true; portalAt = millis();
@@ -386,6 +392,10 @@ static void openPortal(const char *why) {
 static void closePortal() {
   web.stop(); dns.stop(); WiFi.softAPdisconnect(true);
   WiFi.mode(cfg("wifi.ssid").isEmpty() ? WIFI_OFF : WIFI_STA);
+  if (!cfg("wifi.ssid").isEmpty()) {
+    WiFi.setAutoReconnect(true);
+    if (WiFi.status() != WL_CONNECTED) WiFi.begin(cfg("wifi.ssid").c_str(), cfg("wifi.pass").c_str());
+  }
   portalOn = false; nets.clear();
   Serial.println("# setup hotspot closed (hold BOOT 3 s or type setup to open it again)");
 }
