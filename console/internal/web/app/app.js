@@ -1344,9 +1344,10 @@
         "Attach the antennas first. Never power it without the LoRa antenna.",
         `Download the newest tdoa-receiver-...-${b.file} from the Downloads list at ${site}/`,
         "Plug the board into the computer by USB, open https://espressif.github.io/esptool-js/ in Chrome or Edge and click Connect (pick the board's port). Set Flash Address to 0x0, choose the file, and click Program.",
+        "When it says \"Hard resetting via RTS pin\", press the board's RST button once: it does not always restart by itself after flashing. The board has no screen or light while it runs, so the Wi-Fi network in the next step is the sign it started.",
         "If it won't connect, hold the BOOT button while plugging it in." + (board === "v3" ? " On Windows the V3 may need the CP210x USB driver from Silicon Labs." : ""));
       step(4, "Join it to Wi-Fi from your phone",
-        `Power it up. Within a minute an open Wi-Fi network named TDOA-rx-... appears. Join it from your phone and a setup page opens (if it doesn't, browse to http://192.168.4.1). Fill in:`,
+        `Power it up. Within a minute an open Wi-Fi network named TDOA-rx-... appears. Join it from your phone. Some phones open the setup page by themselves; if yours doesn't, open the phone's browser and go to http://192.168.4.1 . If the network doesn't appear, press RST once. Fill in:`,
         "  Wi-Fi network and password: your 2.4 GHz network",
         `  Receiver id: ${c.id}   (replace whatever is in the box)`,
         `  Broker address: leave it as filled in (${c.brokerUrl})`,

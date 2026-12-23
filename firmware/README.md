@@ -30,6 +30,8 @@ plugging in if it will not connect).
 V3: or write `tdoa-receiver-0.1.3-v3-full.bin` at address 0x0 the same way. Its USB goes through a
 USB-serial chip (CP2102), so it appears as `/dev/ttyUSB0` (Windows: a COM port; may need the CP210x driver).
 V4: or write `tdoa-receiver-0.1.3-v4-full.bin` at address 0x0 with any ESP32-S3 flasher (this erases saved settings).
+After a web flash (esptool-js), press RST once: the ESP32-S3 boards do not always restart by themselves after
+"Hard resetting via RTS pin". The firmware uses no screen or LED on the V4, so the setup hotspot is the sign it runs.
 L1: or double-tap reset so a USB drive appears and copy `tdoa-receiver-0.1.3-l1.uf2` onto it. This replaces
 MeshCore; copy a MeshCore .uf2 back the same way to undo.
 Attach the LoRa antenna before powering up.
@@ -121,7 +123,8 @@ down. It reports `broker: connected`, `broker: login refused` or `broker: cannot
 
 ## Set up from a phone: the setup hotspot (Wi-Fi boards, firmware 0.1.3)
 A board with no Wi-Fi saved opens an **open** Wi-Fi hotspot named `TDOA-<id>` for 10 minutes. Join it from a
-phone: the setup page opens by itself (or browse to `http://192.168.4.1`). It lists the networks it can hear
+phone: some phones open the setup page by themselves; otherwise browse to `http://192.168.4.1`. No hotspot after
+flashing: press RST once. It lists the networks it can hear
 and takes the Wi-Fi password, the receiver id, the broker address (filled in) and the broker password from the
 console, then restarts and joins the network. The hotspot also opens when **BOOT is held for 3 s** while the
 board runs (holding it while powering up starts the flasher instead), on the USB command `setup`, and once per
