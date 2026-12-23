@@ -85,7 +85,8 @@ item. Order is rough priority.
    the receiver starts its own Wi-Fi hotspot with a small form for Wi-Fi and broker details.
    Secrets stay write-only (never shown back). The L1 has no Wi-Fi and keeps using `forward.py`
    on a small computer such as a Pi Zero 2 W, set up with one command
-   (`firmware/tools/install-forwarder.sh`). *Status: L1 installer built; hotspot setup mode not built.*
+   (`firmware/tools/install-forwarder.sh`). *Status: L1 installer built; setup hotspot built for the Wi-Fi boards (firmware 0.1.3: open, 10 minutes,
+   BOOT held 3 s to reopen; `firmware/src/portal.h`), builds, not run on a board.*
 5. **Bench test with two receivers side by side.** *Status: first run done 21 Dec 2026 (two L1s
    13 m apart, 4.7 h, 1,964 shared packets; summary on `console/site/notes.html#bench-two-l1`).*
    They agree to −0.2 µs on average, about 2 µs (robust) per packet, never more than 11 µs; no
@@ -127,6 +128,7 @@ Firmware (PlatformIO):
     pio run -e station_g2                 # one board
     python3 test/test_compare.py && python3 test/test_forward.py
     g++ -std=c++17 -O2 -Isrc -o /tmp/tb test/test_timebase.cpp && /tmp/tb
+    g++ -std=c++17 -O2 -Isrc -o /tmp/tp test/test_portal.cpp && /tmp/tp
 
 Release files (`*.bin`, `*.uf2`, `*.zip`) are not committed: they go on GitHub releases and the
 site's downloads list (`console/update-downloads.py` rewrites that table with sizes and SHA-256).

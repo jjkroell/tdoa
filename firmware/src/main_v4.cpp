@@ -11,16 +11,21 @@
 #include <RadioLib.h>
 #include <SPI.h>
 #include <WiFi.h>
+#include <DNSServer.h>
+#include <WebServer.h>
+#include <algorithm>
+#include <vector>
 #include <deque>
 #include <driver/mcpwm.h>
 #include <mqtt_client.h>
 #include "nmea.h"
+#include "portal.h"
 #include "timebase.h"
 
 // ESP-IDF's built-in root certificates. Arduino ships a header of the same name that hides this one.
 extern "C" esp_err_t esp_crt_bundle_attach(void *conf);
 
-#define FW_VERSION "0.1.2"
+#define FW_VERSION "0.1.3"
 
 #if !defined(BOARD_XIAO_S3) && !defined(BOARD_STATION_G2)
 #define BOARD_HELTEC_V4 1
@@ -313,10 +318,120 @@ static String statusJson() {
   return b;
 }
 
+// ---------- setup hotspot (Wi-Fi only; nothing here touches LoRa) ----------
+// Opens when no Wi-Fi is saved, when BOOT is held for 3 s, on the USB command "setup", or once
+// per boot after the saved Wi-Fi has been unreachable for 10 minutes. Open network, closes after
+// 10 minutes. The page never shows passwords or the GPS position (see portal.h).
+constexpr int SETUP_BUTTON = 0;                  // BOOT on every ESP32-S3 board (held at power-up it means "flash")
+constexpr uint32_t PORTAL_MS = 600000, WIFI_LOST_MS = 600000;
+static const char *DEFAULT_URI = "wss://mqtt6.ve7kod.ca:443/mqtt";
+static WebServer web(80); static DNSServer dns;
+static bool portalOn, portalOffered; static uint32_t portalAt, restartAt, scanAt;
+static std::vector<std::string> nets;
+
+static portal::Current portalCurrent() {
+  portal::Current c; c.id = cfg("id").c_str(); c.ssid = cfg("wifi.ssid").c_str(); c.uri = cfg("mqtt.uri").c_str();
+  c.wifiPassSet = !cfg("wifi.pass").isEmpty(); c.mqttPassSet = !cfg("mqtt.pass").isEmpty();
+  return c;
+}
+
+static void portalSend(int code, const std::string &message, bool ok, const portal::Current &cur) {
+  portENTER_CRITICAL(&mux); TimeState t = ts; portEXIT_CRITICAL(&mux);
+  portal::Health h;   // health only: no position
+  h.wifiUp = WiFi.status() == WL_CONNECTED; h.rssi = h.wifiUp ? WiFi.RSSI() : 0; h.mqttUp = mqttUp;
+  h.fix = t.fix; h.locked = t.locked; h.sats = t.sats; h.pulses = t.pulses; h.rx = nRx; h.hw = femName; h.fw = FW_VERSION;
+  uint32_t used = millis() - portalAt; h.minutesLeft = used >= PORTAL_MS ? 0 : (PORTAL_MS - used + 59999) / 60000;
+  web.sendHeader("Cache-Control", "no-store");
+  web.sendHeader("X-Frame-Options", "DENY");
+  web.sendHeader("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'");
+  web.send(code, "text/html; charset=utf-8", portal::page(cur, DEFAULT_URI, nets, h, message, ok).c_str());
+}
+
+static bool portalHost() { return web.hostHeader() == WiFi.softAPIP().toString(); }
+static void portalRedirect() { web.sendHeader("Location", "http://" + WiFi.softAPIP().toString() + "/"); web.send(302, "text/plain", ""); }
+
+static void portalSave() {
+  if (!portalHost()) { portalRedirect(); return; }      // only the page we served may post here
+  std::map<std::string, std::string> f;
+  for (int i = 0; i < web.args(); i++) f[web.argName(i).c_str()] = web.arg(i).c_str();
+  portal::Changes ch; std::string err = portal::check(f, portalCurrent(), ch);
+  if (!err.empty()) { portalSend(400, err, false, portal::retype(f, portalCurrent())); return; }
+  prefs.putString("id", ch.id.c_str()); prefs.putString("muser", ch.id.c_str());
+  prefs.putString("ssid", ch.ssid.c_str()); prefs.putString("uri", ch.uri.c_str());
+  if (ch.hasWifiPass) prefs.putString("wpass", ch.wifiPass.c_str());
+  if (ch.hasMqttPass) prefs.putString("mpass", ch.mqttPass.c_str());
+  Serial.printf("# setup hotspot: settings saved (Wi-Fi %s); restarting\n", ch.ssid.c_str());
+  portalSend(200, "Saved. The receiver restarts now and joins " + ch.ssid + ". This hotspot will close. Check the console in a minute.", true, portal::retype(f, portalCurrent()));
+  restartAt = millis() | 1;
+}
+
+static void openPortal(const char *why) {
+  if (restartAt) return;
+  if (portalOn) { portalAt = millis(); Serial.println("# setup hotspot: another 10 minutes"); return; }
+  String name = "TDOA-" + cfg("id"); if (name.length() > 32) name = name.substring(0, 32);
+  WiFi.mode(cfg("wifi.ssid").isEmpty() ? WIFI_AP : WIFI_AP_STA);
+  if (!WiFi.softAP(name.c_str())) { Serial.println("# setup hotspot did not start"); return; }
+  // While the saved network is missing, its reconnect scans would pull the hotspot off its channel
+  // and drop the phone: pause them until the hotspot closes.
+  if (!cfg("wifi.ssid").isEmpty() && WiFi.status() != WL_CONNECTED) { WiFi.setAutoReconnect(false); WiFi.disconnect(); }
+  dns.setErrorReplyCode(DNSReplyCode::NoError); dns.start(53, "*", WiFi.softAPIP());   // every name -> this page
+  static bool routes;
+  if (!routes) { routes = true;
+    web.on("/", HTTP_GET, [] { if (!portalHost()) { portalRedirect(); return; }
+                               if (WiFi.scanComplete() != WIFI_SCAN_RUNNING && millis() - scanAt > 15000) { WiFi.scanNetworks(true); scanAt = millis(); }
+                               portalSend(200, "", true, portalCurrent()); });
+    web.on("/save", HTTP_POST, portalSave);
+    web.onNotFound(portalRedirect);                       // phones' captive-portal checks land here and open the page
+  }
+  web.begin();
+  WiFi.scanNetworks(true); scanAt = millis();
+  portalOn = true; portalOffered = true; portalAt = millis();
+  Serial.printf("# setup hotspot %s open for 10 minutes (%s): join it, then open http://%s\n", name.c_str(), why, WiFi.softAPIP().toString().c_str());
+}
+
+static void closePortal() {
+  web.stop(); dns.stop(); WiFi.softAPdisconnect(true);
+  WiFi.mode(cfg("wifi.ssid").isEmpty() ? WIFI_OFF : WIFI_STA);
+  if (!cfg("wifi.ssid").isEmpty()) {
+    WiFi.setAutoReconnect(true);
+    if (WiFi.status() != WL_CONNECTED) WiFi.begin(cfg("wifi.ssid").c_str(), cfg("wifi.pass").c_str());
+  }
+  portalOn = false; nets.clear();
+  Serial.println("# setup hotspot closed (hold BOOT 3 s or type setup to open it again)");
+}
+
+static void portalLoop() {
+  static uint32_t downSince, heldSince;
+  if (digitalRead(SETUP_BUTTON) == LOW) { if (!heldSince) heldSince = millis() | 1; else if (heldSince != 1 && millis() - heldSince > 3000) { openPortal("BOOT held"); heldSince = 1; } }
+  else heldSince = 0;                                   // 1 = already acted on this press
+  if (!cfg("wifi.ssid").isEmpty() && WiFi.status() != WL_CONNECTED) {
+    if (!downSince) downSince = millis() | 1;
+    else if (!portalOffered && millis() - downSince > WIFI_LOST_MS) openPortal("Wi-Fi not reachable for 10 minutes");
+  } else downSince = 0;
+  if (portalOn) {
+    dns.processNextRequest(); web.handleClient();
+    int n = WiFi.scanComplete();
+    if (n >= 0) {
+      std::vector<std::pair<int, std::string>> found;
+      for (int i = 0; i < n; i++) {
+        std::string s = WiFi.SSID(i).c_str(); if (s.empty()) continue;
+        auto it = std::find_if(found.begin(), found.end(), [&](const std::pair<int, std::string> &x) { return x.second == s; });
+        if (it == found.end()) found.push_back({WiFi.RSSI(i), s}); else it->first = std::max(it->first, (int)WiFi.RSSI(i));
+      }
+      std::sort(found.begin(), found.end(), [](const std::pair<int, std::string> &a, const std::pair<int, std::string> &b) { return a.first > b.first; });
+      nets.clear(); for (auto &x : found) if (nets.size() < 20) nets.push_back(x.second);
+      WiFi.scanDelete();
+    }
+    if (!restartAt && millis() - portalAt > PORTAL_MS) closePortal();
+  }
+  if (restartAt && millis() - restartAt > 1500) ESP.restart();   // time for the reply to reach the phone
+}
+
 // ---------- USB console ----------
 static void command(String l) {
   l.trim(); if (l.isEmpty()) return;
   if (l == "status") { Serial.println(statusJson()); return; }
+  if (l == "setup") { openPortal("USB command"); return; }
   if (l == "reboot") { Serial.println("# rebooting"); delay(200); ESP.restart(); }
   if (l == "show") {
     for (auto &s : settings) Serial.printf("# %s = %s\n", s.key, s.secret ? (s.value.isEmpty() ? "(not set)" : "(set, hidden)") : s.value.c_str());
@@ -336,12 +451,13 @@ static void command(String l) {
     prefs.putString(s->nvs, v); Serial.printf("# %s saved; type reboot to apply\n", k.c_str());   // live value stays put: MQTT holds pointers to it
     return;
   }
-  Serial.println("# commands: show | set <name> <value> | status | reboot");
+  Serial.println("# commands: show | set <name> <value> | status | setup | reboot");
 }
 
 void setup() {
   Serial.begin(115200); Serial.setTxTimeoutMs(20);   // never stall when no computer is attached
   if (STATUS_LED >= 0) pinMode(STATUS_LED, OUTPUT);
+  pinMode(SETUP_BUTTON, INPUT_PULLUP);
   prefs.begin("tdoa");
   for (auto &s : settings) s.value = prefs.getString(s.nvs, s.def);
   if (cfg("id").isEmpty()) { char m[16]; uint64_t mac = ESP.getEfuseMac(); snprintf(m, sizeof m, "rx-%02X%02X%02X", (int)(mac >> 24 & 255), (int)(mac >> 32 & 255), (int)(mac >> 40 & 255)); findSetting("id")->value = m; }
@@ -363,6 +479,7 @@ void setup() {
   xTaskCreatePinnedToCore(timingLoop, "timing", 8192, nullptr, 10, nullptr, 1);
   startNetwork();
   Serial.println("# MeshCore TDOA receiver " FW_VERSION ", receive only. Type show or status.");
+  if (cfg("wifi.ssid").isEmpty()) openPortal("no Wi-Fi saved");
 }
 
 void loop() {
@@ -376,6 +493,7 @@ void loop() {
     lastStatus = millis(); String s = statusJson(); Serial.println(s);
     if (mqttUp) esp_mqtt_client_publish(mqtt, statusTopic.c_str(), s.c_str(), 0, 0, 0);   // never retained: it carries the GPS position
   }
+  portalLoop();
   while (Serial.available()) { char c = Serial.read(); if (c == '\n' || c == '\r') { command(line); line = ""; } else if (line.length() < 300) line += c; }
   delay(5);
 }
