@@ -127,11 +127,21 @@
         browser and go to <code>http://192.168.4.1</code>.</li>
       <li>Enter your Wi-Fi network (2.4 GHz) and its password, the receiver id and the broker password from the console,
         then Save. The broker address is filled in already. Passwords are never shown back. The receiver restarts,
-        joins your Wi-Fi and the hotspot closes. To open it again later, hold BOOT for 3 seconds while it runs.</li>
+        joins your Wi-Fi and the hotspot closes.</li>
       <li>Or set it over USB at 115200 baud instead: <code>set id …</code>, <code>set wifi.ssid …</code>,
         <code>set wifi.pass …</code>, <code>set mqtt.uri …</code>, <code>set mqtt.user …</code>, <code>set mqtt.pass …</code>,
         then <code>reboot</code>.</li>
     </ol>
+    <h3>Moving it to a new place, or changing the Wi-Fi</h3>
+    <ul>
+      <li><strong>By button:</strong> while the receiver is running, hold the <strong>BOOT</strong> button (the same button as USER or PRG, not RST) for 3 seconds. The <code>TDOA-rx-…</code>
+        hotspot opens for 10 minutes. Don't hold it while plugging in: that starts flash mode and no hotspot appears.</li>
+      <li><strong>By itself:</strong> if the saved Wi-Fi isn't there, the hotspot opens about 1 minute after power-up
+        (firmware 0.1.5 and later).</li>
+      <li>Join it from a phone, open <code>http://192.168.4.1</code>, enter the new Wi-Fi and press Save. Leave the broker
+        password blank to keep the saved one.</li>
+      <li>Using a phone's hotspot as the Wi-Fi? Set it to 2.4 GHz (iPhone: Maximize Compatibility).</li>
+    </ul>
     <h3>Checking it works</h3>
     <p>Over USB, type <code>status</code> to check health and <code>show</code> to list the settings (passwords are
       hidden). Once the GPS has a fix, <code>pulses</code> counts up once a second and <code>locked</code> turns true.
@@ -212,11 +222,21 @@
         browser and go to <code>http://192.168.4.1</code>.</li>
       <li>Enter your Wi-Fi network (2.4 GHz) and its password, the receiver id and the broker password from the console,
         then Save. The broker address is filled in already. Passwords are never shown back. The receiver restarts,
-        joins your Wi-Fi and the hotspot closes. To open it again later, hold BOOT for 3 seconds while it runs.</li>
+        joins your Wi-Fi and the hotspot closes.</li>
       <li>Or set it over USB at 115200 baud instead: <code>set id …</code>, <code>set wifi.ssid …</code>,
         <code>set wifi.pass …</code>, <code>set mqtt.uri …</code>, <code>set mqtt.user …</code>, <code>set mqtt.pass …</code>,
         then <code>reboot</code>.</li>
     </ol>
+    <h3>Moving it to a new place, or changing the Wi-Fi</h3>
+    <ul>
+      <li><strong>By button:</strong> while the receiver is running, hold the small <strong>BOOT</strong> button on the XIAO itself (not the button on the Wio-SX1262 board) for 3 seconds. The <code>TDOA-rx-…</code>
+        hotspot opens for 10 minutes. Don't hold it while plugging in: that starts flash mode and no hotspot appears.</li>
+      <li><strong>By itself:</strong> if the saved Wi-Fi isn't there, the hotspot opens about 1 minute after power-up
+        (firmware 0.1.5 and later).</li>
+      <li>Join it from a phone, open <code>http://192.168.4.1</code>, enter the new Wi-Fi and press Save. Leave the broker
+        password blank to keep the saved one.</li>
+      <li>Using a phone's hotspot as the Wi-Fi? Set it to 2.4 GHz (iPhone: Maximize Compatibility).</li>
+    </ul>
     <h3>Checking it works</h3>
     <p>Over USB, type <code>status</code> to check health and <code>show</code> to list the settings (passwords are
       hidden). Once the GPS has a fix, <code>pulses</code> counts up once a second and <code>locked</code> turns true.
@@ -258,11 +278,21 @@
         browser and go to <code>http://192.168.4.1</code>.</li>
       <li>Enter your Wi-Fi network (2.4 GHz) and its password, the receiver id and the broker password from the console,
         then Save. The broker address is filled in already. Passwords are never shown back. The receiver restarts,
-        joins your Wi-Fi and the hotspot closes. To open it again later, hold BOOT for 3 seconds while it runs.</li>
+        joins your Wi-Fi and the hotspot closes.</li>
       <li>Or set it over USB at 115200 baud instead: <code>set id …</code>, <code>set wifi.ssid …</code>,
         <code>set wifi.pass …</code>, <code>set mqtt.uri …</code>, <code>set mqtt.user …</code>, <code>set mqtt.pass …</code>,
         then <code>reboot</code>.</li>
     </ol>
+    <h3>Moving it to a new place, or changing the Wi-Fi</h3>
+    <ul>
+      <li><strong>By button:</strong> while the receiver is running, hold the <strong>BOOT</strong> (program) button (not the user button) for 3 seconds. The <code>TDOA-rx-…</code>
+        hotspot opens for 10 minutes. Don't hold it while plugging in: that starts flash mode and no hotspot appears.</li>
+      <li><strong>By itself:</strong> if the saved Wi-Fi isn't there, the hotspot opens about 1 minute after power-up
+        (firmware 0.1.5 and later).</li>
+      <li>Join it from a phone, open <code>http://192.168.4.1</code>, enter the new Wi-Fi and press Save. Leave the broker
+        password blank to keep the saved one.</li>
+      <li>Using a phone's hotspot as the Wi-Fi? Set it to 2.4 GHz (iPhone: Maximize Compatibility).</li>
+    </ul>
     <h3>Checking it works</h3>
     <p>Over USB, type <code>status</code> to check health and <code>show</code> to list the settings (passwords are
       hidden). Once the GPS has a fix, <code>pulses</code> counts up once a second and <code>locked</code> turns true.
@@ -304,11 +334,21 @@
         browser and go to <code>http://192.168.4.1</code>.</li>
       <li>Enter your Wi-Fi network (2.4 GHz) and its password, the receiver id and the broker password from the console,
         then Save. The broker address is filled in already. Passwords are never shown back. The receiver restarts,
-        joins your Wi-Fi and the hotspot closes. To open it again later, hold BOOT for 3 seconds while it runs.</li>
+        joins your Wi-Fi and the hotspot closes.</li>
       <li>Or set it over USB at 115200 baud instead: <code>set id …</code>, <code>set wifi.ssid …</code>,
         <code>set wifi.pass …</code>, <code>set mqtt.uri …</code>, <code>set mqtt.user …</code>, <code>set mqtt.pass …</code>,
         then <code>reboot</code>.</li>
     </ol>
+    <h3>Moving it to a new place, or changing the Wi-Fi</h3>
+    <ul>
+      <li><strong>By button:</strong> while the receiver is running, hold the <strong>PRG</strong> button (the same button as BOOT or USER, not RST) for 3 seconds. The <code>TDOA-rx-…</code>
+        hotspot opens for 10 minutes. Don't hold it while plugging in: that starts flash mode and no hotspot appears.</li>
+      <li><strong>By itself:</strong> if the saved Wi-Fi isn't there, the hotspot opens about 1 minute after power-up
+        (firmware 0.1.5 and later).</li>
+      <li>Join it from a phone, open <code>http://192.168.4.1</code>, enter the new Wi-Fi and press Save. Leave the broker
+        password blank to keep the saved one.</li>
+      <li>Using a phone's hotspot as the Wi-Fi? Set it to 2.4 GHz (iPhone: Maximize Compatibility).</li>
+    </ul>
     <h3>Checking it works</h3>
     <p>Over USB, type <code>status</code> to check health and <code>show</code> to list the settings (passwords are
       hidden). Once the GPS has a fix, <code>pulses</code> counts up once a second and <code>locked</code> turns true.
