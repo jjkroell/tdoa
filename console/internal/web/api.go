@@ -66,7 +66,8 @@ func health(js string) map[string]any {
 	}
 	out := map[string]any{}
 	for _, k := range []string{"up", "hdop", "pulses", "badpps", "badsec", "rx", "crc", "noedge", "nohdr", "untimed", "dropped",
-		"restarts", "tc", "hfxo", "hfxofix", "nmeabad", "radio", "ppspin", "unsent", "fix"} {
+		"restarts", "tc", "hfxo", "hfxofix", "nmeabad", "radio", "ppspin", "unsent", "fix",
+		"gpsbytes", "nmea", "reset", "boots", "batt"} {
 		if v, ok := m[k]; ok {
 			out[k] = v
 		}

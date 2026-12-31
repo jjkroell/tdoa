@@ -859,6 +859,9 @@
     if (hl.up != null) row("Uptime", `${(hl.up / 3600).toFixed(1)} h`);
     if (hl.radio) row("Radio", String(hl.radio));
     if (hl.tc != null) row("Temperature", `${hl.tc} °C`);
+    if (hl.batt != null) row("Battery", `${hl.batt.toFixed(2)} V${hl.batt < 3.5 ? " (low)" : ""}`);
+    if (hl.gpsbytes != null && !r.locked) row("GPS module", hl.gpsbytes > 0 ? (hl.nmea > 0 ? "talking, no lock yet (needs open sky)" : "sending data that can't be read") : "silent: check its power and wiring");
+    if (hl.reset) row("Last start", `${hl.reset}${hl.boots != null ? ` · start no. ${hl.boots}` : ""}`);
     if (hl.untimed || hl.noedge || hl.nohdr) row("Untimed", `${hl.untimed || 0} (no edge ${hl.noedge || 0}, no header ${hl.nohdr || 0})`);
     row("Offset", fmt.us(r.offsetNs));
     if (!r.sim && me.brokerUrl) row("Broker login", r.login ? `yes · last accepted ${fmt.ago(r.authAt)}` : "none (it cannot connect)");
