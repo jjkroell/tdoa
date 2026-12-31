@@ -94,10 +94,20 @@ struct Health {
   bool wifiUp = false, mqttUp = false, fix = false, locked = false;
   int sats = 0, rssi = 0;
   unsigned pulses = 0, rx = 0, minutesLeft = 0;
-  std::string hw, fw;
+  std::string hw, fw, wifiWhy;
 };
 
-// The whole page. message: shown above the form (escaped); ok: green or red.
+// Plain words for the ESP32's reason code when it could not join the saved network.
+inline std::string wifiWhy(int reason) {
+  switch (reason) {
+    case 0: return "";
+    case 201: return "network not found: out of range, or 5 GHz only";
+    case 2: case 15: case 202: case 204: return "network found but refused: check the password";
+    default: return "could not join (code " + std::to_string(reason) + ")";
+  }
+}
+
+// The whole page. message: shown escaped; ok: a "Saved" box over the page, otherwise red above the form.
 inline std::string page(const Current &cur, const std::string &defaultUri, const std::vector<std::string> &networks,
                         const Health &h, const std::string &message, bool ok) {
   std::string o;
@@ -110,14 +120,19 @@ inline std::string page(const Current &cur, const std::string &defaultUri, const
        "input{width:100%;font-size:16px;padding:11px 12px;border-radius:8px;border:1px solid #33414f;background:#161d26;color:#e6edf3}"
        "input:focus{outline:2px solid #4c9bff;outline-offset:1px}small{color:#8b98a5;display:block;margin-top:4px}"
        "button{margin-top:22px;width:100%;min-height:48px;font-size:17px;font-weight:600;border:0;border-radius:10px;background:#4c9bff;color:#fff}"
-       ".msg{padding:10px 12px;border-radius:8px;margin:0 0 14px}.good{background:#12341f;color:#8be0a6}.bad{background:#3a1717;color:#ff9b9b}"
+       ".msg{padding:10px 12px;border-radius:8px;margin:0 0 14px}.pop{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(0,0,0,.8)}"
+       ".pop div{max-width:380px;padding:24px;border-radius:14px;background:#12341f;border:2px solid #8be0a6;text-align:center}"
+       ".pop b{font-size:28px;color:#8be0a6}.pop p{margin:10px 0 0;font-size:18px}.bad{background:#3a1717;color:#ff9b9b}"
        "dl{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;margin:20px 0 0;padding:12px;border-radius:10px;background:#161d26}"
        "dt{color:#8b98a5}dd{margin:0}a{color:#7fb6ff}</style></head><body><main>";
   o += "<h1>TDOA receiver setup</h1><p class=\"sub\">" + esc(cur.id.empty() ? std::string("receiver") : cur.id);
   if (!h.hw.empty()) o += " &middot; " + esc(h.hw);
   if (!h.fw.empty()) o += " &middot; firmware " + esc(h.fw);
   o += "</p>";
-  if (!message.empty()) o += std::string("<p class=\"msg ") + (ok ? "good" : "bad") + "\">" + esc(message) + "</p>";
+  // Saved: a box over the whole page (plain CSS, the page allows no scripts). The board restarts, so
+  // there is nothing left to do here. Errors stay above the form, which has to be corrected.
+  if (!message.empty() && ok) o += "<div class=\"pop\" role=\"alertdialog\" aria-labelledby=\"saved\"><div><b id=\"saved\">&#10003; Saved</b><p>" + esc(message) + "</p></div></div>";
+  else if (!message.empty()) o += "<p class=\"msg bad\">" + esc(message) + "</p>";
   o += "<form method=\"post\" action=\"/save\" autocomplete=\"off\">";
   o += "<label for=\"ssid\">Wi-Fi network</label><input id=\"ssid\" name=\"ssid\" list=\"nets\" maxlength=\"32\" required value=\"" + esc(cur.ssid) + "\">";
   o += "<datalist id=\"nets\">";
@@ -137,7 +152,7 @@ inline std::string page(const Current &cur, const std::string &defaultUri, const
   o += "<button type=\"submit\">Save and restart</button></form>";
   char b[120];
   o += "<dl>";
-  o += std::string("<dt>Wi-Fi</dt><dd>") + (h.wifiUp ? "connected" : "not connected") + "</dd>";
+  o += std::string("<dt>Wi-Fi</dt><dd>") + (h.wifiUp ? "connected" : "not connected") + (h.wifiWhy.empty() ? "" : ", " + esc(h.wifiWhy)) + "</dd>";
   if (h.wifiUp) { snprintf(b, sizeof b, "<dt>Signal</dt><dd>%d dBm</dd>", h.rssi); o += b; }
   o += std::string("<dt>Broker</dt><dd>") + (h.mqttUp ? "connected" : "not connected") + "</dd>";
   snprintf(b, sizeof b, "<dt>GPS</dt><dd>%s, %d satellites</dd>", h.locked ? "time locked" : h.fix ? "fix, not locked yet" : "no fix yet", h.sats); o += b;

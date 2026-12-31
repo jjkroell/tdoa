@@ -241,6 +241,7 @@ static void radioLoop(void *) {
 // ---------- GPS and time ----------
 struct TimeState { bool locked, fix; int sats; float hdop; double lat, lon, alt; uint32_t posCount, utc, bad, mismatch, pulses; };
 static TimeState ts;
+static volatile uint32_t gpsBytes, nmeaOk, nmeaBad;   // is the GPS talking at all? (no bytes = no power or wiring, bytes but no fix = no sky)
 static volatile uint32_t lastPer;   // timer ticks between the last two pulses: the console's crystal figure
 
 static void gpsCommand(const char *body) {
@@ -259,10 +260,11 @@ static void timingLoop(void *) {
       if (STATUS_LED >= 0 && tb.locked(nowCap())) { digitalWrite(STATUS_LED, HIGH); ledAt = millis(); }   // one blink a second = time is good
     }
     while (Serial1.available()) {
-      auto got = gps.feed(Serial1.read());
+      auto got = gps.feed(Serial1.read()); gpsBytes++;
       if (got == Nmea::RMC && gps.valid) tb.label(gps.utc, nowCap());
       if (got == Nmea::GGA && gps.quality && gps.hdop < 3) { sLat += gps.lat; sLon += gps.lon; sAlt += gps.alt; n++; }
     }
+    nmeaOk = gps.sentences; nmeaBad = gps.badChecksums;
     if (STATUS_LED >= 0 && millis() - ledAt > 100) digitalWrite(STATUS_LED, LOW);
     if (millis() - sentAt > 60000 || !sentAt) {   // only GGA + RMC, so the time arrives early in each second
       gpsCommand("PCAS03,1,0,0,0,1,0,0,0,0,0,,,0,0"); sentAt = millis() | 1;
@@ -300,8 +302,16 @@ static String jsonText(const String &s) {
   String o; for (char c : s) { if (c == '"' || c == '\\') o += '\\'; if ((uint8_t)c >= 32) o += c; } return o;
 }
 
+static volatile uint8_t wifiFail;                // why the last try to join failed (0 = no failure since it last joined)
+
 static void startNetwork() {
   if (cfg("wifi.ssid").isEmpty()) return;
+  WiFi.onEvent([](WiFiEvent_t, WiFiEventInfo_t i) {
+    uint8_t why = i.wifi_sta_disconnected.reason;
+    if (why == WIFI_REASON_ASSOC_LEAVE) return;            // we left on purpose
+    if (why != wifiFail) Serial.printf("# Wi-Fi: not joined, reason %u (%s)\n", why, WiFi.disconnectReasonName((wifi_err_reason_t)why));
+    wifiFail = why; }, ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
+  WiFi.onEvent([](WiFiEvent_t, WiFiEventInfo_t) { wifiFail = 0; }, ARDUINO_EVENT_WIFI_STA_GOT_IP);
   WiFi.mode(WIFI_STA); WiFi.setSleep(false); WiFi.setAutoReconnect(true);
   WiFi.begin(cfg("wifi.ssid").c_str(), cfg("wifi.pass").c_str());
   configTime(0, 0, "pool.ntp.org");      // TLS needs a rough clock; timestamps never use it
@@ -327,26 +337,66 @@ static void emitPacket(const Packet &p) {
   if (mqtt) { if (outbox.size() >= 100) { outbox.pop_front(); nDropped++; } outbox.push_back(b); }
 }
 
+// ---------- board health ----------
+static uint32_t bootCount;
+static const char *resetReason() {
+  switch (esp_reset_reason()) {
+    case ESP_RST_POWERON: return "power on";
+    case ESP_RST_EXT: return "reset pin";
+    case ESP_RST_SW: return "restart";            // settings saved, or the reboot command
+    case ESP_RST_PANIC: return "crash";
+    case ESP_RST_INT_WDT: case ESP_RST_TASK_WDT: case ESP_RST_WDT: return "watchdog";
+    case ESP_RST_BROWNOUT: return "brownout";     // supply dipped too low: weak battery or cable
+    case ESP_RST_DEEPSLEEP: return "deep sleep";
+    default: return "other";                      // includes a reset over USB
+  }
+}
+
+#if defined(BOARD_HELTEC_V4) || defined(BOARD_HELTEC_V3)
+// Battery through the board's 390k/100k divider on GPIO1, which GPIO37 switches on (pins from MeshCore's
+// heltec_v4 and heltec_v3 variants). The V4 switches on HIGH; V3 revisions differ, so read the idle level first.
+constexpr int BATT_ADC = 1, BATT_CTRL = 37;
+static bool battOn = true;
+static void startBattery() {
+#ifdef BOARD_HELTEC_V3
+  pinMode(BATT_CTRL, INPUT); delay(2); battOn = !digitalRead(BATT_CTRL);
+#endif
+  pinMode(BATT_CTRL, OUTPUT); digitalWrite(BATT_CTRL, !battOn);
+}
+static float batteryVolts() {
+  digitalWrite(BATT_CTRL, battOn); delay(10);
+  uint32_t mv = 0; for (int i = 0; i < 8; i++) mv += analogReadMilliVolts(BATT_ADC);
+  digitalWrite(BATT_CTRL, !battOn);
+  return mv / 8 * 4.9f / 1000;
+}
+static String batteryJson() { return ",\"batt\":" + String(batteryVolts(), 2); }
+#else
+static void startBattery() {}                     // no battery measurement on the XIAO kit or the Station G2
+static String batteryJson() { return ""; }
+#endif
+
 static String statusJson() {
   portENTER_CRITICAL(&mux); TimeState t = ts; portEXIT_CRITICAL(&mux);
-  char b[900]; snprintf(b, sizeof b,
+  char b[1100]; snprintf(b, sizeof b,
     "{\"t\":\"status\",\"id\":\"%s\",\"fw\":\"" FW_VERSION "\",\"hw\":\"%s\",\"radio\":\"%s,%s,%s,%s\",\"up\":%lu,\"utc\":%u,\"locked\":%s,\"fix\":%s,"
     "\"sats\":%d,\"hdop\":%.1f,\"lat\":%.7f,\"lon\":%.7f,\"alt\":%.1f,\"npos\":%u,\"pulses\":%u,\"badpps\":%u,\"badsec\":%u,"
-    "\"rx\":%u,\"crc\":%u,\"noedge\":%u,\"nohdr\":%u,\"untimed\":%u,\"dropped\":%u,\"restarts\":%u,\"sent\":%u,\"tc\":%.1f,\"wifi\":%d,\"mqtt\":%s,\"heap\":%u,\"hz\":%lu,\"lastper\":%lu}",
+    "\"rx\":%u,\"crc\":%u,\"noedge\":%u,\"nohdr\":%u,\"untimed\":%u,\"dropped\":%u,\"restarts\":%u,\"sent\":%u,\"tc\":%.1f,\"wifi\":%d,\"mqtt\":%s,\"heap\":%u,\"hz\":%lu,\"lastper\":%lu,"
+    "\"gpsbytes\":%u,\"nmea\":%u,\"nmeabad\":%u,\"reset\":\"%s\",\"boots\":%u%s}",
     jsonText(cfg("id")).c_str(), femName, cfg("radio.freq").c_str(), cfg("radio.bw").c_str(), cfg("radio.sf").c_str(), cfg("radio.cr").c_str(),
     millis() / 1000, t.utc, t.locked ? "true" : "false", t.fix ? "true" : "false", t.sats, t.hdop, t.lat, t.lon, t.alt, t.posCount, t.pulses, t.bad, t.mismatch,
     nRx, nCrc, nNoEdge, nNoHdr, nUntimed, nDropped, nRadioRestarts, nPublished, temperatureRead(),
     WiFi.status() == WL_CONNECTED ? WiFi.RSSI() : 0, mqttUp ? "true" : "false", ESP.getFreeHeap(),
-    (unsigned long)Timebase::HZ, (unsigned long)lastPer);
+    (unsigned long)Timebase::HZ, (unsigned long)lastPer, gpsBytes, nmeaOk, nmeaBad, resetReason(), bootCount, batteryJson().c_str());
   return b;
 }
 
 // ---------- setup hotspot (Wi-Fi only; nothing here touches LoRa) ----------
 // Opens when no Wi-Fi is saved, when BOOT is held for 3 s, on the USB command "setup", or once
-// per boot after the saved Wi-Fi has been unreachable for 10 minutes. Open network, closes after
+// per boot when the saved Wi-Fi can't be reached: 1 minute after power-up if it has not joined yet
+// (field use, away from home), or 10 minutes after losing a network it had joined. Open network, closes after
 // 10 minutes. The page never shows passwords or the GPS position (see portal.h).
 constexpr int SETUP_BUTTON = 0;                  // BOOT on every ESP32-S3 board (held at power-up it means "flash")
-constexpr uint32_t PORTAL_MS = 600000, WIFI_LOST_MS = 600000;
+constexpr uint32_t PORTAL_MS = 600000, WIFI_LOST_MS = 600000, WIFI_FIRST_MS = 60000;
 static const char *DEFAULT_URI = "wss://mqtt6.ve7kod.ca:443/mqtt";
 static WebServer web(80); static DNSServer dns;
 static bool portalOn, portalOffered; static uint32_t portalAt, restartAt;
@@ -362,6 +412,7 @@ static void portalSend(int code, const std::string &message, bool ok, const port
   portENTER_CRITICAL(&mux); TimeState t = ts; portEXIT_CRITICAL(&mux);
   portal::Health h;   // health only: no position
   h.wifiUp = WiFi.status() == WL_CONNECTED; h.rssi = h.wifiUp ? WiFi.RSSI() : 0; h.mqttUp = mqttUp;
+  if (!h.wifiUp) h.wifiWhy = portal::wifiWhy(wifiFail);
   h.fix = t.fix; h.locked = t.locked; h.sats = t.sats; h.pulses = t.pulses; h.rx = nRx; h.hw = femName; h.fw = FW_VERSION;
   uint32_t used = millis() - portalAt; h.minutesLeft = used >= PORTAL_MS ? 0 : (PORTAL_MS - used + 59999) / 60000;
   web.sendHeader("Cache-Control", "no-store");
@@ -388,7 +439,7 @@ static void portalSave() {
   if (ch.hasWifiPass) prefs.putString("wpass", ch.wifiPass.c_str());
   if (ch.hasMqttPass) prefs.putString("mpass", ch.mqttPass.c_str());
   Serial.printf("# setup hotspot: settings saved (Wi-Fi %s); restarting\n", ch.ssid.c_str());
-  portalSend(200, "Saved. The receiver restarts now and joins " + ch.ssid + ". This hotspot will close. Check the console in a minute.", true, portal::retype(f, portalCurrent()));
+  portalSend(200, "The receiver restarts now and joins " + ch.ssid + ". This hotspot will close. Check the console in a minute.", true, portal::retype(f, portalCurrent()));
   restartAt = millis() | 1;
 }
 
@@ -414,13 +465,16 @@ static void openPortal(const char *why) {
   // knocks the phone off it or stops it getting an address (first V4, 23 Dec: page never loaded).
   if (WiFi.getMode() == WIFI_OFF) WiFi.mode(WIFI_STA);
   WiFi.mode(WiFi.getMode() == WIFI_AP ? WIFI_AP_STA : WiFi.getMode());
-  collectNets(WiFi.scanNetworks(false));
+  // While the saved network is missing, stop trying to join it until the hotspot closes: a scan is
+  // refused during a join (the list came up empty), and the retries would pull the hotspot off its channel.
+  if (WiFi.status() != WL_CONNECTED) { WiFi.setAutoReconnect(false); WiFi.disconnect(); delay(100); }
+  int found = WiFi.scanNetworks(false);
+  if (found < 0) { delay(500); found = WiFi.scanNetworks(false); }
+  Serial.printf("# setup hotspot: scan found %d networks\n", found);
+  collectNets(found);
   WiFi.mode(cfg("wifi.ssid").isEmpty() ? WIFI_AP : WIFI_AP_STA);
   WiFi.softAPConfig(IPAddress(192, 168, 4, 1), IPAddress(192, 168, 4, 1), IPAddress(255, 255, 255, 0));
   if (!WiFi.softAP(name.c_str())) { Serial.println("# setup hotspot did not start"); return; }
-  // While the saved network is missing, its reconnect scans would pull the hotspot off its channel
-  // and drop the phone: pause them until the hotspot closes.
-  if (!cfg("wifi.ssid").isEmpty() && WiFi.status() != WL_CONNECTED) { WiFi.setAutoReconnect(false); WiFi.disconnect(); }
   dns.setErrorReplyCode(DNSReplyCode::NoError); dns.start(53, "*", WiFi.softAPIP());   // every name -> this page
   static bool routes;
   if (!routes) { routes = true;
@@ -452,13 +506,13 @@ static void closePortal() {
 }
 
 static void portalLoop() {
-  static uint32_t downSince, heldSince;
+  static uint32_t downSince, heldSince; static bool joined;
   if (digitalRead(SETUP_BUTTON) == LOW) { if (!heldSince) heldSince = millis() | 1; else if (heldSince != 1 && millis() - heldSince > 3000) { openPortal("BOOT held"); heldSince = 1; } }
   else heldSince = 0;                                   // 1 = already acted on this press
   if (!cfg("wifi.ssid").isEmpty() && WiFi.status() != WL_CONNECTED) {
     if (!downSince) downSince = millis() | 1;
-    else if (!portalOffered && millis() - downSince > WIFI_LOST_MS) openPortal("Wi-Fi not reachable for 10 minutes");
-  } else downSince = 0;
+    else if (!portalOffered && millis() - downSince > (joined ? WIFI_LOST_MS : WIFI_FIRST_MS)) openPortal(joined ? "Wi-Fi lost for 10 minutes" : "saved Wi-Fi not found");
+  } else { downSince = 0; if (WiFi.status() == WL_CONNECTED) joined = true; }
   if (portalOn) {
     dns.processNextRequest(); web.handleClient();
     if (!restartAt && millis() - portalAt > PORTAL_MS) closePortal();
@@ -517,6 +571,8 @@ void setup() {
   if (STATUS_LED >= 0) pinMode(STATUS_LED, OUTPUT);
   pinMode(SETUP_BUTTON, INPUT_PULLUP);
   prefs.begin("tdoa");
+  bootCount = prefs.getUInt("boots", 0) + 1; prefs.putUInt("boots", bootCount);
+  startBattery();
   for (auto &s : settings) s.value = prefs.getString(s.nvs, s.def);
   if (cfg("id").isEmpty()) { char m[16]; uint64_t mac = ESP.getEfuseMac(); snprintf(m, sizeof m, "rx-%02X%02X%02X", (int)(mac >> 24 & 255), (int)(mac >> 32 & 255), (int)(mac >> 40 & 255)); findSetting("id")->value = m; }
   base = cfg("mqtt.prefix") + "/" + cfg("id"); statusTopic = base + "/status";

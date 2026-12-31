@@ -41,6 +41,7 @@ type Source struct {
 var statusGauges = []struct{ key, name, help string }{
 	{"hdop", "tdoa_receiver_gps_hdop", "GPS horizontal dilution of precision (lower is better)."},
 	{"up", "tdoa_receiver_uptime_seconds", "Seconds since the receiver started."},
+	{"batt", "tdoa_receiver_battery_volts", "Battery voltage, on boards that can measure it."},
 	{"unsent", "tdoa_receiver_unsent", "Lines the receiver could not send (its count since start)."},
 }
 
@@ -56,6 +57,8 @@ var statusCounters = []struct{ key, name, help string }{
 	{"dropped", "tdoa_receiver_dropped_total", "Packets dropped by the receiver since it started."},
 	{"restarts", "tdoa_receiver_radio_restarts_total", "Radio restarts since the receiver started."},
 	{"sent", "tdoa_receiver_sent_total", "Lines sent by the receiver since it started."},
+	{"boots", "tdoa_receiver_boots_total", "Times the receiver has started since its settings were last erased."},
+	{"gpsbytes", "tdoa_receiver_gps_bytes_total", "Bytes received from the GPS module since the receiver started."},
 	{"nmeabad", "tdoa_receiver_nmea_bad_total", "Bad GPS sentences since the receiver started."},
 	{"hfxofix", "tdoa_receiver_hfxo_fixes_total", "Times the receiver had to restart its crystal since it started."},
 }

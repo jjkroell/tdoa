@@ -46,14 +46,22 @@ int main() {
   CHECK(pg.find("<script>") == std::string::npos && pg.find("<b>net") == std::string::npos && pg.find("<i>msg") == std::string::npos);
   CHECK(pg.find("&lt;script&gt;") != std::string::npos && pg.find("Neighbour&#39;s") != std::string::npos);
   CHECK(pg.find("hunter22") == std::string::npos && pg.find("Leave blank to keep it") != std::string::npos);
-  CHECK(pg.find("atitude") == std::string::npos && pg.find("ongitude") == std::string::npos && pg.find("osition") == std::string::npos);   // Health has no position at all
+  { std::string text = pg; size_t a = text.find("<style>"), b = text.find("</style>");   // CSS has its own "position"
+    CHECK(a != std::string::npos && b != std::string::npos); text.erase(a, b - a);
+    CHECK(text.find("atitude") == std::string::npos && text.find("ongitude") == std::string::npos && text.find("osition") == std::string::npos); }   // Health has no position at all
   CHECK(pg.find("about 7 minutes") != std::string::npos && pg.find("time locked, 12 satellites") != std::string::npos);
   Current back = retype(Form{{"id", "rx-9"}, {"ssid", "Cabin"}, {"wpass", "typed-secret"}, {"uri", "wss://x"}}, saved);
   CHECK(back.id == "rx-9" && back.ssid == "Cabin" && back.wifiPassSet);
   CHECK(page(back, "", {}, h, "bad", false).find("typed-secret") == std::string::npos);
   CHECK(esc(std::string("a\x01" "b\n")) == "ab");
 
-  if (getenv("PORTAL_HTML")) {   // write example pages to look at in a browser
+  std::string done = page(back, "", {}, h, "joins <x>", true), bad = page(back, "", {}, h, "bad", false);
+  CHECK(done.find("class=\"pop\"") != std::string::npos && done.find("joins &lt;x&gt;") != std::string::npos);
+  CHECK(bad.find("class=\"pop\"") == std::string::npos && page(back, "", {}, h, "", true).find("class=\"pop\"") == std::string::npos);
+  CHECK(wifiWhy(0) == "" && wifiWhy(201).find("not found") != std::string::npos);
+
+  if (getenv("PORTAL_HTML")) {
+    std::ofstream(std::string(getenv("PORTAL_HTML")) + "/saved.html") << page(saved, "", {}, h, "The receiver restarts now and joins My Phone. This hotspot will close. Check the console in a minute.", true);   // write example pages to look at in a browser
     std::ofstream(std::string(getenv("PORTAL_HTML")) + "/new.html") << page(Current{"rx-A1B2C3", "", "", false, false}, "wss://mqtt6.ve7kod.ca:443/mqtt",
       {"Home Wi-Fi", "Shaw-5G-Guest", "Neighbour's"}, Health{false, false, true, false, 6, 0, 0, 41, 10, "V4.3 KCT8103L", "0.1.3"}, "", true);
     std::ofstream(std::string(getenv("PORTAL_HTML")) + "/error.html") << page(saved, "", {}, h,
