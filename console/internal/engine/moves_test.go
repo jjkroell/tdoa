@@ -174,3 +174,49 @@ func TestPlacesMigration(t *testing.T) {
 		t.Fatalf("places %+v", ps)
 	}
 }
+
+// Receivers side by side are one place, and one receiver moved about is several.
+func TestPlacesCountNotReceivers(t *testing.T) {
+	st, e, now := setup(t)
+	ctx := context.Background()
+	third := [2]float64{49.05, -124.45}
+	for _, p := range []struct {
+		since int64
+		pos   [2]float64
+	}{{now - 10000, away}, {now - 5000, third}} {
+		if err := st.SetPlace("m", p.since, p.pos[0], p.pos[1], 0); err != nil {
+			t.Fatal(err)
+		}
+	}
+	places := func() store.Node {
+		t.Helper()
+		if err := e.EstimateNode(ctx, "pk:NODE"); err != nil {
+			t.Fatal(err)
+		}
+		n, _ := st.Node(ctx, "pk:NODE")
+		return n
+	}
+	band := places()
+	if band.EstRx != 2 {
+		t.Errorf("3 receivers at 2 places counted as %d places", band.EstRx)
+	}
+	// Three receivers heard each packet, but from two places: no point fix.
+	e.fixEvents(ctx)
+	evs, _ := st.Events(ctx, "pk:NODE", 3, 5, false)
+	if len(evs) == 0 || evs[0].FixLat != nil {
+		t.Errorf("a packet heard from two places got a fix: %+v", evs)
+	}
+	if g, err := e.EventGeometry(ctx, evs[0].ID); err != nil || g.Fix != nil || g.Note == "" {
+		t.Errorf("geometry %+v, %v", g, err)
+	}
+	for i := int64(0); i < 100; i++ {
+		hear(t, st, "pk:NODE", nodeP, now-4900+i*30, map[string][2]float64{"a": home, "b": home, "m": third})
+	}
+	spot := places()
+	if spot.EstRx != 3 {
+		t.Errorf("home, away and third counted as %d places", spot.EstRx)
+	}
+	if d := geo.Distance(*spot.EstLat, *spot.EstLon, nodeP[0], nodeP[1]); d > 1000 || *spot.EstRadiusM > *band.EstRadiusM/4 {
+		t.Errorf("three places: %.0f m off, radius %.0f m (two places: %.0f m)", d, *spot.EstRadiusM, *band.EstRadiusM)
+	}
+}

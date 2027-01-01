@@ -46,7 +46,7 @@ type frameInfo struct {
 }
 
 type nodeGrid struct {
-	rx    int // distinct receivers behind the surface
+	sites int // separate places behind the surface
 	evs   int
 	g     *solve.Grid
 	fr    *geo.Frame
@@ -153,13 +153,36 @@ func mean(x []float64) float64 {
 	return s / float64(len(x))
 }
 
-// toEvents groups observations by event and converts them to the frame.
-// Times are made relative to each event's first arrival before going to
+// SiteM is how close two listening positions must be to count as one place.
+// Receivers this near each other hear a packet within about one packet's
+// timing noise (2 us), so together they say no more about where it came from
+// than one of them does.
+const SiteM = 500
+
+// sites counts the separate places the observations were made from. Receivers
+// side by side are one place; one receiver that has moved is several.
+func sites(evs []solve.Event) int {
+	var at [][2]float64
+	for _, ev := range evs {
+	next:
+		for _, o := range ev.Obs {
+			for _, p := range at {
+				if math.Hypot(o.E-p[0], o.N-p[1]) < SiteM {
+					continue next
+				}
+			}
+			at = append(at, [2]float64{o.E, o.N})
+		}
+	}
+	return len(at)
+}
+
+// toEvents groups observations by event, converts them to the frame and
+// counts the separate places they were heard from. Times are made relative to each event's first arrival before going to
 // float, so nanoseconds survive.
 func toEvents(obs []store.SolverObs, fr *geo.Frame, uncalNs float64) ([]solve.Event, []int64, int) {
 	var evs []solve.Event
 	var ids []int64
-	rxs := map[string]bool{}
 	for i := 0; i < len(obs); {
 		j := i
 		for j < len(obs) && obs[j].EventID == obs[i].EventID {
@@ -175,14 +198,13 @@ func toEvents(obs []store.SolverObs, fr *geo.Frame, uncalNs float64) ([]solve.Ev
 					sys = uncalNs
 				}
 				ev.Obs = append(ev.Obs, solve.Obs{Rx: o.Receiver, E: x, N: y, U: u, T: float64(o.TNs-base) - o.OffsetNs, SysNs: sys})
-				rxs[o.Receiver] = true
 			}
 			evs = append(evs, ev)
 			ids = append(ids, obs[i].EventID)
 		}
 		i = j
 	}
-	return evs, ids, len(rxs)
+	return evs, ids, sites(evs)
 }
 
 // Run estimates nodes and fixes events until ctx ends.
@@ -248,7 +270,7 @@ func (e *Engine) EstimateNode(ctx context.Context, key string) error {
 	if err != nil {
 		return err
 	}
-	evs, _, nrx := toEvents(obs, f.fr, e.uncalNs())
+	evs, _, nsite := toEvents(obs, f.fr, e.uncalNs())
 	if len(evs) == 0 {
 		e.st.ClearEstimate(key)
 		return errNoData
@@ -269,11 +291,11 @@ func (e *Engine) EstimateNode(ctx context.Context, key string) error {
 		return errNoData
 	}
 	lat, lon := f.fr.LatLon(g.Best[0], g.Best[1])
-	if err := e.st.SetEstimate(key, lat, lon, g.Radius, g.Mass, len(evs), nrx); err != nil {
+	if err := e.st.SetEstimate(key, lat, lon, g.Radius, g.Mass, len(evs), nsite); err != nil {
 		return err
 	}
 	e.mu.Lock()
-	e.grids[key] = &nodeGrid{rx: nrx, evs: len(evs), g: g, fr: f.fr, png: renderGrid(g, f.fr), sim: n.Sim, built: time.Now()}
+	e.grids[key] = &nodeGrid{sites: nsite, evs: len(evs), g: g, fr: f.fr, png: renderGrid(g, f.fr), sim: n.Sim, built: time.Now()}
 	dropGlobal(e.global, n.Sim)
 	e.mu.Unlock()
 	return nil
@@ -321,8 +343,8 @@ func (e *Engine) fixEvents(ctx context.Context) {
 		if err != nil {
 			continue
 		}
-		evs, _, _ := toEvents(obs, f.fr, e.uncalNs())
-		if len(evs) != 1 || len(evs[0].Obs) < 3 {
+		evs, _, nsite := toEvents(obs, f.fr, e.uncalNs())
+		if len(evs) != 1 || nsite < 3 {
 			e.st.MarkNoFix(id)
 			continue
 		}
@@ -501,7 +523,7 @@ func (e *Engine) GlobalHeat(ctx context.Context, sim, rough bool) ([]byte, [4]fl
 	var layers []layer
 	e.mu.Lock()
 	for _, ng := range e.grids {
-		// Rough nodes (two-receiver bands, one-off transmissions, spots
+		// Rough nodes (bands from two places, one-off transmissions, spots
 		// wider than RoughM) stay out of the overview unless asked for:
 		// they are long smears that hide the real spots, and the map hides
 		// their dots on the same terms. They always show when that node is
@@ -509,7 +531,7 @@ func (e *Engine) GlobalHeat(ctx context.Context, sim, rough bool) ([]byte, [4]fl
 		if ng.sim != sim || ng.fr != f.fr {
 			continue
 		}
-		if !rough && (ng.rx < 3 || ng.evs < 3 || ng.g.Radius >= RoughM) {
+		if !rough && (ng.sites < 3 || ng.evs < 3 || ng.g.Radius >= RoughM) {
 			continue
 		}
 		if p := gridPeak(ng.g); p > 0 {
@@ -586,7 +608,7 @@ func (e *Engine) EventGeometry(ctx context.Context, id int64) (*Geometry, error)
 		return nil, err
 	}
 	geo := &Geometry{EventID: id}
-	evs, _, _ := toEvents(obs, f.fr, e.uncalNs())
+	evs, _, nsite := toEvents(obs, f.fr, e.uncalNs())
 	if len(evs) != 1 {
 		geo.Note = "fewer than two positioned receivers heard this"
 		for _, o := range obs {
@@ -608,7 +630,7 @@ func (e *Engine) EventGeometry(ctx context.Context, id int64) (*Geometry, error)
 			}
 		}
 	}
-	if len(ev.Obs) >= 3 {
+	if nsite >= 3 {
 		x, y, rms := e.params().Fix(&ev, f.box)
 		la, lo := f.fr.LatLon(x, y)
 		geo.Fix, geo.FixRmsNs = &[2]float64{la, lo}, rms
@@ -617,7 +639,10 @@ func (e *Engine) EventGeometry(ctx context.Context, id int64) (*Geometry, error)
 			geo.Residual[ev.Obs[k].Rx] = int(r)
 		}
 	} else {
-		geo.Note = "two receivers give a curve, not a point: the transmitter is somewhere along it"
+		geo.Note = "heard from two places: that gives a curve, not a point, and the transmitter is somewhere along it"
+		if nsite < 2 {
+			geo.Note = "every receiver that heard this was in the same place, so it says nothing about where the transmitter is"
+		}
 	}
 	return geo, nil
 }

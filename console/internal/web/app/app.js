@@ -390,7 +390,7 @@
 
   function confidence(n) {
     if (n.estLat == null) return { cls: "none", text: "no estimate" };
-    if (n.estRx < 3) return { cls: "lo", text: "band only (2 rx)" };
+    if (n.estRx < 3) return { cls: "lo", text: n.estRx === 2 ? "band only (2 places)" : "heard from 1 place" };
     if (n.estEvents < 3) return { cls: "lo", text: "too few tx" };
     const r = n.estRadiusM;
     if (r < 1000 && n.estEvents >= 5) return { cls: "hi", text: "good" };
@@ -537,7 +537,7 @@
       h("div", { class: "big" },
         h("div", {}, h("div", { class: "v" }, n.estRadiusM != null ? "±" + fmt.km(n.estRadiusM) : "—"), h("div", { class: "l" }, "uncertainty (1σ)")),
         h("div", {}, h("div", { class: "v" }, fmt.n(n.estEvents)), h("div", { class: "l" }, "transmissions used")),
-        h("div", {}, h("div", { class: "v" }, fmt.n(n.estRx)), h("div", { class: "l" }, "receivers"))),
+        h("div", {}, h("div", { class: "v" }, fmt.n(n.estRx)), h("div", { class: "l" }, "places heard from"))),
       h("div", {}, h("span", { class: "conf " + c.cls }, c.text), " ", n.reference ? h("span", { class: "pill green" }, "reference") : null, " ", n.role ? h("span", { class: "pill" }, n.role) : null),
     );
     const kv = h("dl", { class: "kv" });
@@ -556,7 +556,7 @@
     row("Last heard", fmt.ago(n.lastSeen));
     row("Estimated", n.estAt ? fmt.ago(n.estAt) : "not yet");
     body.append(kv);
-    if (n.estRx === 2) body.append(h("div", { class: "note" }, "Only two receivers have heard this node together. Two receivers give a curved band, not a point: the heat shows the band. A third receiver turns it into a spot."));
+    if (n.estRx === 2) body.append(h("div", { class: "note" }, "This node has only been heard from two separate places. Receivers within 500 m of each other count as one. Two places give a curved band, not a point: the heat shows the band. A third place, or moving a receiver, turns it into a spot."));
     if (n.key.startsWith("pfx:") && n.idBytes === 1) body.append(h("div", { class: "note warn" }, "Identified by a 1-byte prefix only: up to 1 in 256 nodes share it, so this may be several radios blended together."));
     if (j.prefixMatches && j.prefixMatches.length) {
       body.append(h("div", { class: "note" }, "Advertised nodes with this prefix: ", j.prefixMatches.map((m, i) => [i ? ", " : "", m.name || m.pubkey.slice(0, 8)])));
@@ -824,7 +824,7 @@
     try { nodes = await api("/api/nodes?" + simQ()); state.nodes = nodes; } catch (e) { toast(e.message, true); }
     function draw() {
       clear(tbl);
-      tbl.append(h("thead", {}, h("tr", {}, ["Node", "ID", "Uncertainty", "Confidence", "Tx used", "Receivers", "Heard (2+)", "Last heard"].map((t, i) => h("th", { class: i >= 4 && i < 7 ? "r" : "" }, t)))));
+      tbl.append(h("thead", {}, h("tr", {}, ["Node", "ID", "Uncertainty", "Confidence", "Tx used", "Places", "Heard (2+)", "Last heard"].map((t, i) => h("th", { class: i >= 4 && i < 7 ? "r" : "" }, t)))));
       const f = q.value.trim().toLowerCase();
       const tb = h("tbody");
       const list = nodes.filter((n) => only.value === "all" || (only.value === "multi" ? n.multi > 0 : n.estLat != null))
