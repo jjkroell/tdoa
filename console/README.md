@@ -96,12 +96,21 @@ networking, every listener on 127.0.0.1):
   20 failed logins in 10 minutes for one name and it is refused without checking.
 * Revoking stops publishing within 30 s (ACL cache) and logging in within 15 s (login cache).
 * Console: Receivers → **Add receiver…** / **Broker login…** / **Edit… → Remove…** (admins). Shell:
-  `./tdoad receiver list | add ID [NAME] | login ID | revoke ID | remove ID [--delete-data]`
+  `./tdoad receiver list | add ID [NAME] | login ID | revoke ID | remove ID [--delete-data] | places ID | place ID WHEN …`
   (passwords to a 0600 file).
 * New live receivers (added in the console or first heard) start **switched off**: their data is
   stored and their health shown, but they are not used for locations until an admin ticks
   "Count this receiver's timing" in Edit…. Turning one on also counts its earlier data.
   Simulated receivers start on.
+* **Receivers may move.** The console keeps where each receiver was and from when (`rx_places`), and
+  solves and calibrates every packet with the place it was heard at. A GPS position more than 200 m
+  from where the receiver settled starts a new place by itself; packets from between two reports are
+  put at the new place from the moment the receiver was switched on there. Editing a pinned position
+  corrects the current place only. For a move the console did not see:
+  `./tdoad receiver places ID`, then `./tdoad receiver place ID "2026-01-31 16:20" LAT LON [ALT]` (from
+  then until its next place; `start` for the first one) or `… place ID WHEN remove`. That restarts the
+  automatic offsets. When a receiver has moved, a node's estimate uses an equal share of its packets
+  from each place, not just the newest.
 * Removing a receiver revokes its login and hides it. By default its row stays (marked `removed`)
   so its past arrivals keep counting with its position and offset; adding the same id again brings
   it back. With its data deleted, its arrivals and history go, transmissions only it heard are

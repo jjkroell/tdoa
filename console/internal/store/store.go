@@ -128,6 +128,10 @@ func Open(path string) (*Store, error) {
 	st := &Store{DB: db}
 	st.migrateUsers()
 	st.migrateReceivers()
+	if err := st.migratePlaces(); err != nil {
+		db.Close()
+		return nil, fmt.Errorf("places: %w", err)
+	}
 	for _, side := range []string{"-wal", "-shm"} {
 		_ = os.Chmod(path+side, 0o600)
 	}
@@ -364,7 +368,7 @@ func (s *Store) RemoveReceiver(id string, purge bool) (Removal, error) {
 			return out, err
 		}
 	}
-	for _, q := range []string{`DELETE FROM rx_hist WHERE receiver=?`, `DELETE FROM receivers WHERE id=?`} {
+	for _, q := range []string{`DELETE FROM rx_hist WHERE receiver=?`, `DELETE FROM rx_places WHERE receiver=?`, `DELETE FROM receivers WHERE id=?`} {
 		if _, err := tx.Exec(q, id); err != nil {
 			return out, err
 		}
@@ -440,6 +444,9 @@ func (s *Store) UpdateReceiverStatus(id, source string, sim bool, st ReceiverSta
 	}
 	_, err = s.DB.Exec(`INSERT OR REPLACE INTO rx_hist(receiver,t,ppm,tc,sats,locked) VALUES(?,?,?,?,?,?)`,
 		id, now(), st.ClockPPM, st.TempC, st.Sats, st.Locked)
+	if err == nil && st.HasPos {
+		err = s.trackPlace(id, st)
+	}
 	return err
 }
 
@@ -510,6 +517,10 @@ func (s *Store) EditReceiver(id string, e ReceiverEdit) error {
 	}
 	if e.Lat != nil && e.Lon != nil {
 		tx.Exec(`UPDATE receivers SET lat=?, lon=? WHERE id=?`, *e.Lat, *e.Lon, id)
+		// A correction of where it is now, not a move: earlier places stay as they were.
+		tx.Exec(`INSERT OR IGNORE INTO rx_places(receiver,since,lat,lon,alat,alon) VALUES(?,0,?,?,?,?)`, id, *e.Lat, *e.Lon, *e.Lat, *e.Lon)
+		tx.Exec(`UPDATE rx_places SET lat=?, lon=?, alat=?, alon=? WHERE receiver=? AND since=(SELECT MAX(since) FROM rx_places WHERE receiver=?)`,
+			*e.Lat, *e.Lon, *e.Lat, *e.Lon, id, id)
 	}
 	return tx.Commit()
 }
@@ -619,7 +630,7 @@ func (s *Store) SetEventFix(id int64, lat, lon, rms float64) error {
 	return err
 }
 
-// SolverObs is one arrival joined with where its receiver is.
+// SolverObs is one arrival joined with where its receiver was at the time.
 type SolverObs struct {
 	EventID  int64
 	Node     string
@@ -636,11 +647,7 @@ type SolverObs struct {
 // EventObservations returns arrivals at enabled, positioned receivers for
 // multi-receiver events matching the filter, newest events first.
 func (s *Store) EventObservations(ctx context.Context, node string, eventID int64, sinceNs int64, limit int, sim bool) ([]SolverObs, error) {
-	q := `SELECT a.event_id, COALESCE(e.node,''), a.receiver, a.t_ns, r.offset_ns, r.cal_at>0, r.lat, r.lon, COALESCE(r.alt,0)
-	  FROM (SELECT id, node FROM events WHERE n_rx>=2 AND t_ns>=? AND sim=? %s ORDER BY t_ns DESC LIMIT ?) e
-	  JOIN arrivals a ON a.event_id=e.id
-	  JOIN receivers r ON r.id=a.receiver AND r.enabled=1 AND r.lat IS NOT NULL AND r.lon IS NOT NULL
-	  ORDER BY a.event_id`
+	q := `SELECT id, node FROM events WHERE n_rx>=2 AND t_ns>=? AND sim=? %s ORDER BY t_ns DESC LIMIT ?`
 	args := []any{sinceNs, sim}
 	filter := ""
 	if node != "" {
@@ -652,7 +659,17 @@ func (s *Store) EventObservations(ctx context.Context, node string, eventID int6
 		args = append(args, eventID)
 	}
 	args = append(args, limit)
-	rows, err := s.DB.QueryContext(ctx, fmt.Sprintf(q, filter), args...)
+	return s.observations(ctx, fmt.Sprintf(q, filter), args...)
+}
+
+// observations returns the arrivals of the events (id, node) a query picks,
+// each with where its receiver was at the time.
+func (s *Store) observations(ctx context.Context, events string, args ...any) ([]SolverObs, error) {
+	rows, err := s.DB.QueryContext(ctx, `SELECT a.event_id, COALESCE(e.node,''), a.receiver, a.t_ns, r.offset_ns, r.cal_at>0, `+placeCols+`
+	  FROM (`+events+`) e
+	  JOIN arrivals a ON a.event_id=e.id
+	  JOIN receivers r ON r.id=a.receiver AND r.enabled=1 AND r.lat IS NOT NULL AND r.lon IS NOT NULL`+placeJoin+`
+	  ORDER BY a.event_id`, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -850,10 +867,10 @@ func (s *Store) ReferenceObservations(ctx context.Context, sinceNs int64, sim bo
 	if len(refs) == 0 {
 		return nil, refs, nil
 	}
-	rows, err = s.DB.QueryContext(ctx, `SELECT a.event_id, e.node, a.receiver, a.t_ns, r.lat, r.lon, COALESCE(r.alt,0)
+	rows, err = s.DB.QueryContext(ctx, `SELECT a.event_id, e.node, a.receiver, a.t_ns, `+placeCols+`
 	  FROM events e JOIN nodes n ON n.key=e.node AND n.reference=1
 	  JOIN arrivals a ON a.event_id=e.id
-	  JOIN receivers r ON r.id=a.receiver AND r.lat IS NOT NULL AND r.enabled=1
+	  JOIN receivers r ON r.id=a.receiver AND r.lat IS NOT NULL AND r.enabled=1`+placeJoin+`
 	  WHERE e.n_rx>=2 AND e.t_ns>=? AND e.sim=? ORDER BY a.event_id LIMIT 200000`, sinceNs, sim)
 	if err != nil {
 		return nil, nil, err
@@ -1016,6 +1033,7 @@ func (s *Store) Prune(keepSingleDays, keepAllDays int) error {
 	if _, err := s.DB.Exec(`DELETE FROM events WHERE sim=1 AND t_ns<?`, (t-2*86400)*1e9); err != nil {
 		return err
 	}
+	s.prunePlaces(t - int64(keepAllDays)*86400)
 	// Clock and temperature history: 30 days, simulated receivers 2.
 	s.DB.Exec(`DELETE FROM rx_hist WHERE t<?`, t-30*86400)
 	s.DB.Exec(`DELETE FROM rx_hist WHERE t<? AND receiver IN (SELECT id FROM receivers WHERE sim=1)`, t-2*86400)
@@ -1025,7 +1043,8 @@ func (s *Store) Prune(keepSingleDays, keepAllDays int) error {
 
 // PurgeSim deletes every simulated row.
 func (s *Store) PurgeSim() error {
-	for _, q := range []string{`DELETE FROM rx_hist WHERE receiver IN (SELECT id FROM receivers WHERE sim=1)`, `DELETE FROM events WHERE sim=1`, `DELETE FROM nodes WHERE sim=1`, `DELETE FROM directory WHERE sim=1`, `DELETE FROM receivers WHERE sim=1`} {
+	for _, q := range []string{`DELETE FROM rx_hist WHERE receiver IN (SELECT id FROM receivers WHERE sim=1)`,
+		`DELETE FROM rx_places WHERE receiver IN (SELECT id FROM receivers WHERE sim=1)`, `DELETE FROM events WHERE sim=1`, `DELETE FROM nodes WHERE sim=1`, `DELETE FROM directory WHERE sim=1`, `DELETE FROM receivers WHERE sim=1`} {
 		if _, err := s.DB.Exec(q); err != nil {
 			return err
 		}
