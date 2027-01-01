@@ -76,6 +76,7 @@ h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: v
 body.base-light .heat-layer { mix-blend-mode: normal; }
 .map-tools { position: absolute; top: 12px; left: 56px; z-index: 500; display: flex; gap: 10px; flex-wrap: wrap; }
 .seg, .layers { display: flex; background: rgba(13,19,26,.92); border: 1px solid var(--line); border-radius: 9px; padding: 3px; gap: 2px; backdrop-filter: blur(4px); }
+.layers { flex-wrap: wrap; }
 .seg button, .layers button { border: 0; background: none; padding: 5px 10px; border-radius: 6px; cursor: pointer; color: var(--muted); font-size: 12.5px; }
 .seg button.on, .layers button.on { background: var(--panel2); color: var(--text); box-shadow: 0 0 0 1px var(--line2) inset; }
 .layers button.on::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; background: var(--amber); vertical-align: 1px; }
