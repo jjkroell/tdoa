@@ -88,7 +88,7 @@
     sim: localStorage.getItem("tdoa.sim") === "1",
     view: "map",
     base: localStorage.getItem("tdoa.base") || "dark",
-    layers: Object.assign({ heat: true, estimates: true, rough: false, receivers: true, fixes: false, truth: true, waves: true },
+    layers: Object.assign({ heat: true, estimates: true, rough: false, receivers: true, refs: true, fixes: false, truth: true, waves: true },
       JSON.parse(localStorage.getItem("tdoa.layers") || "{}")),
     receivers: [], nodes: [], rxById: {}, truth: [],
     focus: null,      // node key being inspected
@@ -274,10 +274,10 @@
     map.createPane("heat"); map.getPane("heat").style.zIndex = 350;
     map.createPane("geom"); map.getPane("geom").style.zIndex = 420;
     setBase(state.base);
-    for (const k of ["estimates", "rough", "receivers", "fixes", "truth", "focus", "waves"]) layerGroups[k] = L.layerGroup().addTo(map);
+    for (const k of ["estimates", "rough", "receivers", "refs", "fixes", "truth", "focus", "waves"]) layerGroups[k] = L.layerGroup().addTo(map);
     for (const b of $$("#base-seg button")) b.onclick = () => setBase(b.dataset.base);
     const toggles = $("#layer-toggles");
-    const names = { heat: "Heat", estimates: "Estimates", rough: "Rough", receivers: "Receivers", fixes: "Single fixes", truth: "Truth", waves: "Waves" };
+    const names = { heat: "Heat", estimates: "Estimates", rough: "Rough", receivers: "Receivers", refs: "References", fixes: "Single fixes", truth: "Truth", waves: "Waves" };
     for (const [k, label] of Object.entries(names)) {
       const b = h("button", { type: "button", class: (state.layers[k] ? "on" : "") + (k === "truth" ? " sim-only" : ""), onclick: () => {
         state.layers[k] = !state.layers[k];
@@ -307,6 +307,7 @@
     on(layerGroups.estimates, state.layers.estimates);
     on(layerGroups.rough, state.layers.rough || !!state.focus);
     on(layerGroups.receivers, state.layers.receivers);
+    on(layerGroups.refs, state.layers.refs);
     on(layerGroups.fixes, state.layers.fixes);
     on(layerGroups.truth, state.layers.truth && state.sim);
     if (heatLayer) on(heatLayer, state.layers.heat && !state.focus);
@@ -414,8 +415,8 @@
       m.on("click", (e) => { L.DomEvent.stopPropagation(e); openNode(n.key); });
       g.addLayer(m);
     }
-    // references with a known position
-    const g = good;
+    // references with a known position, on their own layer
+    const g = layerGroups.refs; g.clearLayers();
     for (const n of state.nodes) {
       if (!n.reference || n.refLat == null) continue;
       const why = n.estLat != null ? `estimate ±${fmt.km(n.estRadiusM)} (filled green dot)`
