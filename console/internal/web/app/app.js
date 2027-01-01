@@ -446,7 +446,16 @@
       for (const e of evs) {
         if (e.fixLat == null) continue;
         const good = e.fixRmsNs != null && e.fixRmsNs < 3000;
-        g.addLayer(L.circleMarker([e.fixLat, e.fixLon], { radius: 2.5, color: good ? "#4fd1c5" : "#ff6b6b", weight: 0, fillOpacity: 0.7 })
+        const color = good ? "#4fd1c5" : "#ff6b6b";
+        const heard = (e.arrivals || []).map((a) => (state.receivers.find((r) => r.id === a.rx) || {}).name || a.rx);
+        g.addLayer(L.circleMarker([e.fixLat, e.fixLon], { radius: 2.5, color, weight: 0, fillOpacity: 0.7, interactive: false }));
+        // the dot is only 5 px wide; an invisible, larger disc over it takes the mouse
+        g.addLayer(L.circleMarker([e.fixLat, e.fixLon], { radius: 8, stroke: false, fill: true, fillColor: color, fillOpacity: 0.001 })
+          .bindTooltip(h("div", {}, h("div", { class: "tt-name" }, e.name || (e.node ? nodeLabel(e.node) : "Unknown sender")),
+            h("div", { class: "tt-sub" }, `one packet · ${fmt.dt(e.tNs / 1e9)}`),
+            h("div", { class: "tt-sub" }, `heard by ${heard.join(", ")}`),
+            h("div", { class: "tt-sub" }, e.nRx === 3 ? "3 receivers always fit exactly, so this is unchecked" : `timing misfit ${fmt.us(e.fixRmsNs)}${good ? "" : " — poor fit"}`)),
+          { direction: "top", offset: [0, -4] })
           .on("click", () => openEvent(e.id, e.node)));
       }
     } catch (_) {}
