@@ -111,6 +111,9 @@ networking, every listener on 127.0.0.1):
   then until its next place; `start` for the first one) or `… place ID WHEN remove`. That restarts the
   automatic offsets. When a receiver has moved, a node's estimate uses an equal share of its packets
   from each place, not just the newest.
+* **Places count, not receivers.** Receivers within 500 m of each other are one place. A node is
+  only a proper estimate (not *rough*), and a packet only gets a single fix, when heard from three
+  separate places; for a node that may be one receiver at different times.
 * Removing a receiver revokes its login and hides it. By default its row stays (marked `removed`)
   so its past arrivals keep counting with its position and offset; adding the same id again brings
   it back. With its data deleted, its arrivals and history go, transmissions only it heard are

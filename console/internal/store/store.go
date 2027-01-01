@@ -75,7 +75,8 @@ CREATE TABLE IF NOT EXISTS nodes (               -- transmitters the receivers h
   sim INTEGER NOT NULL DEFAULT 0,
   reference INTEGER NOT NULL DEFAULT 0, ref_lat REAL, ref_lon REAL,
   est_lat REAL, est_lon REAL, est_radius_m REAL, est_mass REAL, est_events INTEGER NOT NULL DEFAULT 0,
-  est_rx INTEGER NOT NULL DEFAULT 0, est_at INTEGER NOT NULL DEFAULT 0,
+  est_rx INTEGER NOT NULL DEFAULT 0,             -- separate places it was heard from (receivers, before est.sites)
+  est_at INTEGER NOT NULL DEFAULT 0,
   note TEXT NOT NULL DEFAULT ''
 );
 CREATE TABLE IF NOT EXISTS users (
@@ -131,6 +132,12 @@ func Open(path string) (*Store, error) {
 	if err := st.migratePlaces(); err != nil {
 		db.Close()
 		return nil, fmt.Errorf("places: %w", err)
+	}
+	// Estimates and fixes from when receivers side by side each counted: redo them once.
+	if st.Setting("est.sites", "") == "" {
+		st.InvalidateSim(false)
+		st.InvalidateSim(true)
+		st.SetSetting("est.sites", "1")
 	}
 	for _, side := range []string{"-wal", "-shm"} {
 		_ = os.Chmod(path+side, 0o600)
@@ -765,9 +772,10 @@ func (s *Store) NodesToEstimate(ctx context.Context) ([]string, error) {
 	return out, rows.Err()
 }
 
-func (s *Store) SetEstimate(key string, lat, lon, radius, mass float64, events, rxs int) error {
+// SetEstimate stores a node's estimate; sites is how many separate places heard it.
+func (s *Store) SetEstimate(key string, lat, lon, radius, mass float64, events, sites int) error {
 	_, err := s.DB.Exec(`UPDATE nodes SET est_lat=?,est_lon=?,est_radius_m=?,est_mass=?,est_events=?,est_rx=?,est_at=? WHERE key=?`,
-		lat, lon, radius, mass, events, rxs, now(), key)
+		lat, lon, radius, mass, events, sites, now(), key)
 	return err
 }
 
