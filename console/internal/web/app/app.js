@@ -590,6 +590,13 @@
       grp.addLayer(L.polyline(c.pts, { pane: "geom", color: colors[i % colors.length], weight: 2, opacity: 0.85, interactive: false }));
     });
     const pts = g.receivers.map((r) => [r.lat, r.lon]);
+    // A receiver that has moved since is marked where it was when it heard this.
+    for (const r of g.receivers) {
+      const cur = state.receivers.find((x) => x.id === r.id);
+      if (!cur || cur.lat == null || distance(cur.lat, cur.lon, r.lat, r.lon) < 200) continue;
+      grp.addLayer(L.circleMarker([r.lat, r.lon], { pane: "geom", radius: 7, color: "#fff", weight: 2, dashArray: "3 3", fillOpacity: 0.2 })
+        .bindTooltip(h("div", {}, h("div", { class: "tt-name" }, cur.name || r.id), h("div", { class: "tt-sub" }, "was here for this packet"))));
+    }
     if (g.fix) {
       grp.addLayer(L.circleMarker(g.fix, { pane: "geom", radius: 7, color: "#fff", weight: 2, fillColor: "#ffb547", fillOpacity: 1 })
         .bindTooltip(h("div", {}, h("div", { class: "tt-name" }, "Single-packet fix"), h("div", { class: "tt-sub" }, `residual ${fmt.us(g.fixRmsNs)} rms`))));

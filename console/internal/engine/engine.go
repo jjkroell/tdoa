@@ -104,6 +104,15 @@ func (e *Engine) frame(sim bool) (*frameInfo, error) {
 			sig += fmt.Sprintf("%s@%.3f,%.3f;", r.ID, *r.Lat, *r.Lon) // ~100 m: GPS wander does not rebuild
 		}
 	}
+	// Places a receiver has left still have packets in the window, and nodes near them.
+	past, err := e.st.PastPlaces(context.Background(), e.windowNs(), sim)
+	if err != nil {
+		return nil, err
+	}
+	for _, p := range past {
+		lats, lons = append(lats, p.Lat), append(lons, p.Lon)
+		sig += fmt.Sprintf("past %s@%.3f,%.3f;", p.Receiver, p.Lat, p.Lon)
+	}
 	if len(lats) == 0 {
 		return nil, errors.New("no receivers with a position yet")
 	}
@@ -235,7 +244,7 @@ func (e *Engine) EstimateNode(ctx context.Context, key string) error {
 		e.st.ClearEstimate(key)
 		return errNoData
 	}
-	obs, err := e.st.EventObservations(ctx, key, 0, e.windowNs(), 250, n.Sim)
+	obs, err := e.st.NodeObservations(ctx, key, e.windowNs(), 250, n.Sim)
 	if err != nil {
 		return err
 	}

@@ -15,12 +15,14 @@ import (
 	"flag"
 	"fmt"
 	"log"
+	"math"
 	"net"
 	"net/http"
 	"os"
 	"os/signal"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"syscall"
 	"time"
@@ -153,7 +155,7 @@ func main() {
 }
 
 func usage() {
-	fmt.Fprintln(os.Stderr, "usage: tdoad serve [-config FILE] | tdoad user add NAME [admin|viewer] | tdoad user reset NAME | tdoad user list | tdoad reference list | tdoad reference add PUBKEY LAT LON [NAME] [NOTE] | tdoad reference remove PUBKEY | tdoad receiver list | tdoad receiver add ID [NAME] | tdoad receiver login ID | tdoad receiver revoke ID | tdoad receiver remove ID [--delete-data]")
+	fmt.Fprintln(os.Stderr, "usage: tdoad serve [-config FILE] | tdoad user add NAME [admin|viewer] | tdoad user reset NAME | tdoad user list | tdoad reference list | tdoad reference add PUBKEY LAT LON [NAME] [NOTE] | tdoad reference remove PUBKEY | tdoad receiver list | tdoad receiver add ID [NAME] | tdoad receiver login ID | tdoad receiver revoke ID | tdoad receiver remove ID [--delete-data] | tdoad receiver places ID | tdoad receiver place ID WHEN LAT LON [ALT] | tdoad receiver place ID WHEN remove")
 	os.Exit(2)
 }
 
@@ -518,6 +520,54 @@ func receiverCmd(args []string) {
 			fmt.Printf("removed %s; its data is kept and still counts\n", id)
 		}
 		fmt.Println("restart tdoad (or edit any receiver in the console) so estimates are recomputed")
+	case "places":
+		if id == "" {
+			usage()
+		}
+		ps, err := st.Places(context.Background(), id)
+		if err != nil {
+			log.Fatal(err)
+		}
+		for _, p := range ps {
+			from, to := "start", "now"
+			if p.Since > 0 {
+				from = time.Unix(p.Since, 0).Format("2006-01-02 15:04:05")
+			}
+			if p.Until > 0 {
+				to = time.Unix(p.Until, 0).Format("2006-01-02 15:04:05")
+			}
+			fmt.Printf("%-19s to %-19s  %.6f, %.6f  %.0f m\n", from, to, p.Lat, p.Lon, p.Alt)
+		}
+	case "place": // where it was from a time until its next place, for moves made before the console kept them
+		if len(args) != 4 && len(args) != 5 && len(args) != 6 {
+			usage()
+		}
+		when, err := store.ParseWhen(args[2])
+		if err != nil {
+			log.Fatal(err)
+		}
+		if len(args) == 4 {
+			if args[3] != "remove" {
+				usage()
+			}
+			err = st.RemovePlace(id, when)
+		} else {
+			var v [3]float64
+			for i, a := range args[3:] {
+				if v[i], err = strconv.ParseFloat(a, 64); err != nil {
+					log.Fatalf("bad number %q", a)
+				}
+			}
+			if !(math.Abs(v[0]) <= 90 && math.Abs(v[1]) <= 180 && math.Abs(v[2]) < 9000) {
+				log.Fatal("bad position")
+			}
+			err = st.SetPlace(id, when, v[0], v[1], v[2])
+		}
+		if err != nil {
+			log.Fatalf("%s: %v", id, err)
+		}
+		st.Audit("(shell)", "", "receiver.place", strings.Join(args[1:], " "))
+		fmt.Println("saved; automatic offsets start over and estimates are recomputed (up to about 10 minutes)")
 	default:
 		usage()
 	}
